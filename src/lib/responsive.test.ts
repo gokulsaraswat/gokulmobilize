@@ -126,3 +126,12 @@ test('crazy hover survives pin corner; cancel/hidden stop; filter chips one line
   assert.match(grid, /\.filter-chips \{ display: flex; flex-wrap: nowrap;/);
   assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/);
 });
+
+test('crazy party: hover click not eaten, scroll stops, pin-corner leave releases, right-click free', () => {
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /if \(holding\) suppressUntil = Date\.now\(\) \+ 700/);
+  assert.match(grid, /addEventListener\('scroll', \(\) => \{ if \(active\) stop\(\); \}/);
+  assert.match(grid, /li\?\.contains\(active\) && !li\.contains\(e\.relatedTarget/);
+  assert.match(grid, /contextmenu.*holding \|\| active\?\.classList\.contains\('is-crazy'\)/);
+  assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/);
+});

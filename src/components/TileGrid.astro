@@ -352,7 +352,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     const arm = (tile: HTMLElement, ms: number, x: number, y: number, hold: boolean) => {
       if (loadPrefs().crazyTiles !== 'true' || loadPrefs().reduceMotion === 'true') return;
       stop(); active = tile; startX = x; startY = y; holding = hold;
-      timer = window.setTimeout(() => { tile.classList.add('is-crazy'); suppressUntil = Date.now() + 700; buzz(); }, ms);
+      timer = window.setTimeout(() => { tile.classList.add('is-crazy'); if (holding) suppressUntil = Date.now() + 700; buzz(); }, ms);
     };
     grid.addEventListener('pointerdown', (e) => {
       const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile'); if (!tile) return;
@@ -366,8 +366,8 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     // Cancel = scroll/OS gesture took over: stop outright, never linger.
     grid.addEventListener('pointercancel', () => { if (holding) stop(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-    window.addEventListener('scroll', () => { if (holding) stop(); }, { passive: true });
-    grid.addEventListener('contextmenu', (e) => { if (active) e.preventDefault(); });
+    window.addEventListener('scroll', () => { if (active) stop(); }, { passive: true });
+    grid.addEventListener('contextmenu', (e) => { if (holding || active?.classList.contains('is-crazy')) e.preventDefault(); });
     // Suppress only the tap that ends the hold; an expired flag must not
     // eat the next unrelated tap.
     grid.addEventListener('click', (e) => { if (Date.now() < suppressUntil) { suppressUntil = 0; e.preventDefault(); e.stopPropagation(); } }, true);
@@ -381,6 +381,8 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
         // Pin button sits over the tile corner: moving onto it is still
         // hovering this tile, not leaving it.
         if (tile && tile === active && !tile.contains(e.relatedTarget as Node) && !(e.relatedTarget as Element | null)?.closest?.('li')?.contains(tile)) release();
+        const li = (e.target as HTMLElement).closest<HTMLElement>('li');
+        if (active && li?.contains(active) && !li.contains(e.relatedTarget as Node)) release();
       });
     }
   })();
