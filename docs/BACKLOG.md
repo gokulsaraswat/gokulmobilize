@@ -7,6 +7,7 @@ Status: open, doing, blocked, done, dropped. Cross-repo: `needs:` waits on, `blo
 ## Bugs
 | ID | Title | Pri | Status | Needs/Blocks | Notes (where, repro, evidence) |
 |---|---|---|---|---|---|
+| MOB-B-008 | Vercel alias `/` redirects to `/apps/` and 404s | P0 | doing | | Astro `base: '/apps'` prefixes URLs only; output is `dist/index.html` etc, no `dist/apps/`. `/apps/` relied on the `/apps/:path*` -> `/:path*` rewrite with an empty capture. Fix on branch `muse/perfect-state-2026-12-31`: explicit `/apps/` -> `/` rewrite first, framework/install/build/output pinned in `vercel.json`. Not verified live: needs merge + deploy, then check `/`, `/apps/`, `/apps/faq`, `/apps/sw.js`, `/apps/config.mock.json`, `/apps/manifest.webmanifest`. Found 2026-12-31. |
 | MOB-B-005 | "Saved for later" re-renders on every `visibilitychange`, dropping focus | P3 | open | | Same pattern as MOB-B-004 in `SavedList.astro` (`render()` replaces all rows). Low impact today: the portfolio does not write `gk-saved` yet. Fix: skip re-render when the list is unchanged. Found 2026-11-25 (phase B). |
 | MOB-B-006 | Offline, `/apps/<page>.html` shows the hub instead of the page | P3 | open | | Precache keys pages by clean URL (`/apps/faq`); Workbox does not strip `.html`, so `/apps/faq.html` hits `navigateFallback`. Online it serves the page. Nothing on the web links `.html`. Fix would precache each page twice (or map in a custom route). Repro: Chrome, SW active, offline, open `/apps/faq.html` -> "Apps". Found 2026-11-25 (phase B). |
 | MOB-B-007 | Native: a bundled tile whose `href` already names a file or has a query gets a broken link | P3 | open | | `resolveTileLink` always appends `/index.html`: `/gspace/index.html` -> `/gspace/index.html/index.html`, `/studio?x=1` -> `/studio?x=1/index.html`. The contract example uses `/gspace`, so the mock and planned config are fine. Found 2026-11-25 (phase B, code read). |
@@ -34,11 +35,11 @@ Status: open, doing, blocked, done, dropped. Cross-repo: `needs:` waits on, `blo
 | ID | Title | Pri | Status | Needs/Blocks | Notes |
 |---|---|---|---|---|---|
 | MOB-D-001 | No Lighthouse / performance budget | P3 | open | | Lighthouse is not installed locally; baseline in docs/FEATURES.md uses CDP paint timings only. |
-| MOB-D-002 | `.env.example` is empty | P3 | open | | `docs/CONTRACTS.md` says "see .env.example" for `PUBLIC_HUB_CONFIG_URL`; the file is 0 bytes. Add the three variable names (`PUBLIC_HUB_CONFIG_URL`, `PUBLIC_SITE_ORIGIN`, `PUBLIC_HUB_NATIVE`) with comments, no values. Found 2026-11-25 (phase B). |
 
 ## Done (recent)
 | ID | Title | Commit | Date |
 |---|---|---|---|
+| MOB-D-002 | `.env.example` lists every variable name with comments, no values | branch `muse/perfect-state-2026-12-31` | 2026-12-31 |
 | MOB-F-002 | Optional Google/GitHub sign-in on the web hub (shared contract, app `hub`): AccountMenu island, Connected accounts, access request | (this commit) | 2026-11-25 |
 | MOB-B-001 | `build:native` / `android:sync` fail on Windows | 63b61bd | 2026-11-25 |
 | MOB-B-002 | Skeleton cards look like empty white cards | e0e4020 | 2026-11-25 |

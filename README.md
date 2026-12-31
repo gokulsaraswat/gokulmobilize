@@ -3,7 +3,7 @@
 Hub for all of Gokul's apps: one PWA page of app tiles at `/apps`, plus a Capacitor Android app that bundles the static apps for offline use. iOS users install the PWA (Add to Home Screen).
 
 **Status (2026-10-31):**
-- The web hub works offline as an installable PWA, with a "Saved for later" list. It is not deployed yet.
+- The web hub works offline as an installable PWA, with a "Saved for later" list. It is deployed on Vercel as `gokulmobilize`; sign-in and the live config stay off until their env vars below are set (mock tiles until then).
 - The signed Android APK **v0.1.0** is on [Releases](https://github.com/gokulsaraswat/gokulmobilize/releases).
 - GSpace/Studio are placeholders until their builds are bundled.
 
@@ -35,7 +35,7 @@ Requirements: Node 24 (`.nvmrc`), plus `NODE_AUTH_TOKEN` (a GitHub token with `r
 | `npm test` | unit tests (Node test runner) |
 
 ## Environment variables
-See [.env.example](.env.example): `NODE_AUTH_TOKEN`, `PUBLIC_HUB_CONFIG_URL`, `PUBLIC_SITE_ORIGIN` (app build; CI reads the repo variable `vars.PUBLIC_SITE_ORIGIN`).
+See [.env.example](.env.example): `NODE_AUTH_TOKEN` (install only), `PUBLIC_HUB_CONFIG_URL` (empty = mock config), `PUBLIC_SUPABASE_URL` + `PUBLIC_SUPABASE_ANON_KEY` (empty = no sign-in menu), `PUBLIC_SITE_ORIGIN` (app build only; CI reads the repo variable `vars.PUBLIC_SITE_ORIGIN`), `PUBLIC_HUB_NATIVE` (set by `scripts/build-native.mjs`; never set it for the web build). All `PUBLIC_*` values are baked in at build time, so changing one on Vercel needs a redeploy.
 
 ## Android APK
 - CI job `android` builds a debug APK on every push and uploads it as the artifact `gokulmobilize-debug-apk` (14 days). Install it by sideloading.
@@ -47,10 +47,10 @@ See [.env.example](.env.example): `NODE_AUTH_TOKEN`, `PUBLIC_HUB_CONFIG_URL`, `P
 - The keystore never enters the repo. Losing it means installed apps can't be updated (Android requires the same signature).
 
 ## Deploy (Vercel)
-- Framework: Astro. Install: `npm ci`. Build: `npm run build`. Output: `dist`. Node: 24.x.
-- Env: `NODE_AUTH_TOKEN` = a GitHub classic token with only `read:packages` (all environments; without it `npm install` fails with 401), and `PUBLIC_HUB_CONFIG_URL` once admin publishes config.json.
-- The project name is not created yet.
-- `vercel.json` redirects `/` and `/apps` to `/apps/`, serves `sw.js` with `no-cache`, and maps `/apps/*` to the root, so the hub also works on its own `*.vercel.app` URL. The portfolio (owner of `/`) rewrites `/apps/:path*` to `<hub-project>.vercel.app/apps/:path*`.
+- Project `gokulmobilize` (https://gokulmobilize.vercel.app). Framework: Astro. Install: `npm ci`. Build: `npm run build` (not plain `astro build`, which would skip `scripts/build-sw.mjs` and ship no service worker). Output: `dist`. Node: 24.x (`.nvmrc` / `engines`; keep the Vercel project setting on 24.x too). Framework/install/build/output are pinned in `vercel.json` so dashboard drift cannot change them.
+- Env (names only): `NODE_AUTH_TOKEN` = a GitHub classic token with only `read:packages` (Production and Preview; without it `npm ci` fails with 401), `PUBLIC_SUPABASE_URL` + `PUBLIC_SUPABASE_ANON_KEY` for sign-in, and `PUBLIC_HUB_CONFIG_URL` once admin publishes config.json (until then the mock config is served). Do not set `PUBLIC_HUB_NATIVE` or `PUBLIC_SITE_ORIGIN` for the web build.
+- Supabase Auth must allow the OAuth redirect `https://gokulmobilize.vercel.app/apps/**` (plus `http://localhost:4321/apps/**` for local dev, and the portfolio domain's `/apps/**` once that rewrite exists).
+- Astro `base: '/apps'` only prefixes URLs; it does not create `dist/apps/`. Files land at `dist/index.html`, `dist/<slug>.html`, `dist/sw.js`, so `vercel.json` redirects `/` and `/apps` to `/apps/`, rewrites `/apps/` to `/` explicitly and `/apps/:path*` to `/:path*` for everything else, and serves `sw.js` with `no-cache`. The portfolio (owner of `/`) rewrites `/apps/:path*` to `gokulmobilize.vercel.app/apps/:path*`.
 
 ## Docs
 - This repo:
