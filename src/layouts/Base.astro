@@ -40,7 +40,15 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
   </head>
   <body>
     <header class="hub-bar">
-      {authConfig && <AccountMenu client:idle config={authConfig} />}
+      {authConfig ? (
+        <AccountMenu client:idle config={authConfig} />
+      ) : (
+        !native && (
+          <a class="signin-link" href="https://admin-eta-six-83.vercel.app/login">
+            Sign in
+          </a>
+        )
+      )}
       <button type="button" class="gear" aria-label="Display settings" aria-haspopup="dialog">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
@@ -59,6 +67,7 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
     </div>
     <main><slot /></main>
     <button type="button" class="install" hidden>Install Apps</button>
+    <p class="install-hint" role="status" hidden>To install: tap Share, then “Add to Home Screen”.</p>
     <Footer siteName="Gokul’s apps" basePath={base} linkComponent={native ? FileLink : undefined} />
   </body>
 </html>
@@ -101,10 +110,19 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
     installPrompt = event;
     if (installButton) installButton.hidden = false;
   });
+  const installHint = document.querySelector<HTMLElement>('.install-hint');
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+  if (isIos && !standalone && installButton) installButton.hidden = false;
   installButton?.addEventListener('click', async () => {
-    if (!installPrompt) return;
-    await installPrompt.prompt();
-    await installPrompt.userChoice;
+    if (!installPrompt) {
+      if (installHint) installHint.hidden = !installHint.hidden;
+      return;
+    }
+    try {
+      await installPrompt.prompt();
+      await installPrompt.userChoice;
+    } catch {}
     installPrompt = undefined;
     installButton.hidden = true;
   });
@@ -113,7 +131,7 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
   });
   if (import.meta.env.PROD && import.meta.env.PUBLIC_HUB_NATIVE !== 'true' && 'serviceWorker' in navigator) {
     const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-    navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` });
+    navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` }).catch(() => {});
   }
 </script>
 
@@ -214,6 +232,9 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
     animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
   }
   html[data-hide-saved='true'] .saved { display: none !important; }
+  .signin-link { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--foreground); font-size: var(--text-sm); font-weight: 600; text-decoration: none; }
+  .signin-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .install-hint { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.5rem); z-index: 50; max-width: min(20rem, calc(100vw - 2rem)); margin: 0; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--popover); color: var(--popover-foreground); font-size: var(--text-sm); box-shadow: var(--shadow-lg); }
   .gear { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--foreground); cursor: pointer; }
   .gear:focus-visible, .sheet button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .sheet-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; padding: 1rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: rgb(0 0 0 / 45%); }

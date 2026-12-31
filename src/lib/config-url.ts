@@ -1,5 +1,5 @@
 export interface ConfigUrls {
-  /** Live published config, or the bundled mock when no valid live URL is configured. */
+  /** Live published config, or the bundled when no valid live URL is configured. */
   primary: string;
   /** Bundled mock, used only when the live config cannot be loaded and nothing is cached. */
   fallback?: string;
@@ -8,7 +8,7 @@ export interface ConfigUrls {
 /**
  * PUBLIC_HUB_CONFIG_URL is build-time and hand-set on Vercel, so tolerate blanks and
  * reject anything that is not an https URL (http allowed for localhost dev only):
- * a typo must degrade to the mock tiles, never to an empty hub.
+ * a typo must degrade to the bundled tiles, never to an empty hub.
  */
 export function resolveConfigUrls(configured: string | undefined, baseUrl: string): ConfigUrls {
   const mock = `${baseUrl.replace(/\/$/, '')}/config.mock.json`;

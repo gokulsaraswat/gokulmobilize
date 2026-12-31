@@ -35,8 +35,7 @@ export function createConfigStore(
       const res = await fetcher(from, { cache: 'no-cache' });
       if (!res.ok) return null;
       return parseHubConfig(await res.json());
-    } catch (error) {
-      console.warn('hub config fetch failed', from, error);
+    } catch {
       return null;
     }
   };
@@ -45,18 +44,18 @@ export function createConfigStore(
     const fresh = await fetchConfig(url);
     if (!fresh) return;
     if (JSON.stringify(fresh) !== JSON.stringify(current)) emit(fresh);
-    await storage.set(CACHE_KEY, fresh);
+    try { await storage.set(CACHE_KEY, fresh); } catch { /* cache is best-effort */ }
   };
 
   const load = async () => {
     try {
       const cached = await storage.get(CACHE_KEY);
       if (cached !== undefined) emit(parseHubConfig(cached));
-    } catch (error) {
-      console.warn('hub config cache unreadable', error);
+    } catch {
+      // Unreadable cache: fall through to the network / bundled config.
     }
     await refresh();
-    // Live config unreachable/invalid and nothing cached: show the bundled mock
+    // Live config unreachable/invalid and nothing cached: show the bundled config
     // instead of an empty hub. Not cached, so the next load retries the live URL.
     if (!current && fallbackUrl && fallbackUrl !== url) {
       const fallback = await fetchConfig(fallbackUrl);

@@ -13,6 +13,14 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     </label>
   </div>
   <p class="status" role="status" hidden></p>
+  <noscript>
+    <ul class="noscript-apps">
+      <li><a href="https://bestportofolio.vercel.app/">Portfolio</a></li>
+      <li><a href="https://admin-eta-six-83.vercel.app/login">Super Admin</a></li>
+      <li><a href="https://g-space-mauve.vercel.app/">GSpace</a></li>
+      <li><a href="https://gokulsaraswat.github.io/Markdown-studio/">InkForge (Markdown Studio)</a></li>
+    </ul>
+  </noscript>
   <ul class="grid" data-config-url={configUrl} data-fallback-url={fallbackUrl} aria-busy="true">
     {Array.from({ length: 4 }, () => <li class="tile skeleton" aria-hidden="true"></li>)}
   </ul>
@@ -70,7 +78,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     renderTiles(grid, template, config, target);
     applySearch();
   });
-  store.load().then(() => {
+  store.load().catch(() => {}).then(() => {
     if (painted) return;
     grid.replaceChildren();
     grid.setAttribute('aria-busy', 'false');
@@ -190,5 +198,24 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   }
   .status {
     color: var(--muted-foreground);
+  }
+  .noscript-apps {
+    display: grid;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+  }
+  .noscript-apps a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 1rem;
+    border: 1px solid var(--border);
+    border-radius: 1rem;
+    background: var(--card);
+    color: var(--card-foreground);
+    font-weight: 600;
+    text-decoration: none;
   }
 </style>

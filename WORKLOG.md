@@ -2,6 +2,14 @@
 
 Master status of all repos: platform/docs/WORKLOG.md (github.com/gokulsaraswat/platform). Update this file after every step. Last updated: 2026-11-25.
 
+## 2026-12-31 error-hunt slice (main)
+- Footer legal pages (9) no longer render the shared package's pending-review copy: real minimal content in src/lib/legal-content.ts (about/accessibility/contact/cookies/data-deletion/faq/privacy/terms + linked sitemap page). public/sitemap.xml added; robots.txt points to it.
+- Sign-in state functional without PUBLIC_SUPABASE_URL/ANON_KEY: header shows a Sign in link to Super Admin login instead of no account entry at all. In-hub OAuth still needs that env pair + redeploy (values not in repo).
+- Saved-for-later links resolve portfolio paths against the portfolio origin (were 404s on the hub origin); test added.
+- No-JS: static app links under the tile grid instead of eternal skeletons. iOS install hint (Share -> Add to Home Screen).
+- Console-error sources removed: hub-config fetch/cache warnings, saved-items warning, SW registration and config load rejections, AccountMenu getSession rejection, install prompt rejection; cache-write failure no longer breaks config load.
+- "mock" wording -> "bundled" in user/dev text (config.mock.json filename kept for SW/cache compatibility).
+
 ## 2026-12-31 five-app perfect-state slice (main)
 - QA x3 (tiles/PWA/sign-in/config/cross-links/embed headers/responsive): mock config now shows all four other apps (Portfolio, Super Admin, GSpace, InkForge); skeleton count matches; tile search filter with honest empty/no-match states; styled 404 page; robots.txt; OG/Twitter meta.
 - Embed/security headers (vercel.json): nosniff, Referrer-Policy, Permissions-Policy, CSP `frame-ancestors *` so the live hub embeds directly in a Muse Space; sw.js no-cache kept.

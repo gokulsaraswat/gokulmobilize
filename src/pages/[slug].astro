@@ -1,6 +1,7 @@
 ---
-import { LegalPage, footerPages, type FooterPageSlug } from '@gokulsaraswat/ui';
+import { footerPages, type FooterPageSlug } from '@gokulsaraswat/ui';
 import Base from '../layouts/Base.astro';
+import { legalContent, sitemapLinks } from '../lib/legal-content';
 
 export function getStaticPaths() {
   return footerPages.map(({ slug, title }) => ({ params: { slug }, props: { title } }));
@@ -8,8 +9,84 @@ export function getStaticPaths() {
 
 const { slug } = Astro.params as { slug: FooterPageSlug };
 const { title } = Astro.props;
+const sections = legalContent[slug] ?? [];
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const hrefFor = (href: string) => (href.startsWith('/apps/') ? `${base}${href.slice('/apps'.length)}` : href);
 ---
 
 <Base title={`${title} · Gokul’s apps`}>
-  <LegalPage slug={slug} siteName="Gokul’s apps" />
+  <article class="legal">
+    <h1>{title}</h1>
+    {
+      slug === 'sitemap' ? (
+        <ul class="sitemap">
+          {sitemapLinks.map((link) => (
+            <li>
+              <a href={hrefFor(link.href)}>{link.label}</a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        sections.map((section) => (
+          <section>
+            <h2>{section.heading}</h2>
+            <p>{section.body}</p>
+          </section>
+        ))
+      )
+    }
+    <p class="back"><a href={`${base}/`}>← Back to Apps</a></p>
+  </article>
 </Base>
+
+<style>
+  .legal {
+    max-width: 44rem;
+  }
+  h1 {
+    font-size: var(--text-2xl);
+    margin: 0 0 1.25rem;
+  }
+  h2 {
+    font-size: var(--text-lg);
+    margin: 1.5rem 0 0.375rem;
+  }
+  p {
+    color: var(--muted-foreground);
+    line-height: 1.65;
+    margin: 0;
+  }
+  .sitemap {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .sitemap a {
+    display: flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.75rem;
+    border-radius: var(--radius-md);
+    color: var(--foreground);
+    font-weight: 550;
+    text-decoration: none;
+  }
+  .sitemap a:hover {
+    background: var(--accent);
+  }
+  .sitemap a:focus-visible,
+  .back a:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .back {
+    margin-top: 2rem;
+  }
+  .back a {
+    color: inherit;
+    font-weight: 600;
+    text-underline-offset: 4px;
+  }
+</style>

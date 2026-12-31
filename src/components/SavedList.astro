@@ -13,7 +13,7 @@
 </section>
 
 <script>
-  import { listSaved, removeSaved, type SavedItem } from '../lib/saved-items';
+  import { listSaved, removeSaved, resolveSavedUrl, type SavedItem } from '../lib/saved-items';
 
   const section = document.querySelector<HTMLElement>('.saved')!;
   const list = section.querySelector<HTMLUListElement>('.list')!;
@@ -23,13 +23,13 @@
     const row = template.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
     const link = row.querySelector('a')!;
     const remove = row.querySelector('button')!;
-    link.href = saved.url;
+    link.href = resolveSavedUrl(saved.url);
     row.querySelector('.kind')!.textContent = saved.kind === 'course' ? 'Course' : 'Blog';
     row.querySelector('.title')!.textContent = saved.title;
     remove.setAttribute('aria-label', `Remove ${saved.title}`);
     remove.addEventListener('click', async () => {
       remove.disabled = true;
-      await removeSaved(saved.url);
+      try { await removeSaved(saved.url); } catch { /* row re-renders below either way */ }
       await render();
     });
     return row;
@@ -44,8 +44,8 @@
       rendered = signature;
       list.replaceChildren(...items.map(toRow));
       section.hidden = items.length === 0;
-    } catch (error) {
-      console.warn('saved items unreadable', error);
+    } catch {
+      section.hidden = true;
     }
   }
 

@@ -26,7 +26,7 @@ export default function AccountMenu({ config }: AccountMenuProps) {
   const user = session?.user;
 
   useEffect(() => {
-    client.auth.getSession().then(({ data }) => {
+    client.auth.getSession().catch(() => ({ data: { session: null } })).then(({ data }) => {
       const cleaned = stripAuthParams(window.location.href);
       if (cleaned.changed) window.history.replaceState(window.history.state, document.title, cleaned.href);
       if (cleaned.error) setNotice(`Sign-in did not finish: ${cleaned.error}`);

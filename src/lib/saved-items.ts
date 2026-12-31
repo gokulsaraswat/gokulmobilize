@@ -30,3 +30,9 @@ export const listSaved = async (): Promise<SavedItem[]> =>
   toSavedList((await entries(savedStore)).map(([, value]) => value));
 
 export const removeSaved = (url: string): Promise<void> => del(url, savedStore);
+
+/**
+ * Saved urls are portfolio paths (`/blog/...`). The hub runs on its own origin,
+ * so resolve them against the portfolio site or the link would 404 here.
+ */
+export const resolveSavedUrl = (url: string): string => new URL(url, 'https://bestportofolio.vercel.app').href;

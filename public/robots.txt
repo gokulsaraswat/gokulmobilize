@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /apps/
+Sitemap: https://gokulmobilize.vercel.app/apps/sitemap.xml
