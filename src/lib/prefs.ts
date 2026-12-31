@@ -7,7 +7,7 @@ export interface HubPrefs {
   textSize: 'small' | 'medium' | 'large';
   reduceMotion: 'true' | 'false';
   hideSaved: 'true' | 'false';
-  accent: 'green' | 'teal' | 'amber' | 'violet';
+  accent: 'green' | 'teal' | 'amber' | 'violet' | 'rose' | 'sky' | 'lime' | 'orange' | 'pink' | 'cyan' | 'indigo' | 'slate';
   contrast: 'normal' | 'high';
   glass: 'on' | 'off';
   hideInstall: 'true' | 'false';
@@ -25,6 +25,8 @@ export interface HubPrefs {
   ambientGlow: 'true' | 'false';
   crazyTiles: 'true' | 'false';
   notifications: 'true' | 'false';
+  language: string;
+  analytics: 'true' | 'false';
 }
 
 export const PREFS_KEY = 'hub-prefs';
@@ -53,6 +55,8 @@ export const DEFAULT_PREFS: HubPrefs = {
   ambientGlow: 'true',
   crazyTiles: 'true',
   notifications: 'false',
+  language: 'auto',
+  analytics: 'true',
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -66,7 +70,7 @@ export function parsePrefs(raw: unknown): HubPrefs {
     textSize: pick(p.textSize, ['small', 'medium', 'large'], DEFAULT_PREFS.textSize),
     reduceMotion: pick(p.reduceMotion, ['true', 'false'], DEFAULT_PREFS.reduceMotion),
     hideSaved: pick(p.hideSaved, ['true', 'false'], DEFAULT_PREFS.hideSaved),
-    accent: pick(p.accent, ['green', 'teal', 'amber', 'violet'], DEFAULT_PREFS.accent),
+    accent: pick(p.accent, ['green', 'teal', 'amber', 'violet','rose','sky','lime','orange','pink','cyan','indigo','slate'], DEFAULT_PREFS.accent),
     contrast: pick(p.contrast, ['normal', 'high'], DEFAULT_PREFS.contrast),
     glass: pick(p.glass, ['on', 'off'], DEFAULT_PREFS.glass),
     hideInstall: pick(p.hideInstall, ['true', 'false'], DEFAULT_PREFS.hideInstall),
@@ -84,6 +88,8 @@ export function parsePrefs(raw: unknown): HubPrefs {
     ambientGlow: pick(p.ambientGlow, ['true', 'false'], DEFAULT_PREFS.ambientGlow),
     crazyTiles: pick(p.crazyTiles, ['true', 'false'], DEFAULT_PREFS.crazyTiles),
     notifications: pick(p.notifications, ['true', 'false'], DEFAULT_PREFS.notifications),
+    language: typeof p.language === 'string' && (/^[a-z]{2,3}$/.test(p.language) || p.language === 'auto') ? p.language : 'auto',
+    analytics: pick(p.analytics, ['true', 'false'], DEFAULT_PREFS.analytics),
   };
 }
 
