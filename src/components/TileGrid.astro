@@ -533,6 +533,8 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   .quick-hint kbd { padding: 0.05rem 0.4rem; border-bottom: 2px solid var(--border); border-radius: 0.35rem; background: var(--accent); color: var(--foreground); font: inherit; font-weight: 700; }
   @media (hover: hover) and (pointer: fine) { .quick-hint { display: block; } }
   :global(html[data-hide-quick-keys='true']) .quick-hint { display: none; }
+  /* Icon-first: names + monograms only; search still matches descriptions. */
+  :global(html[data-hide-descriptions='true']) .grid :global(.description) { display: none; }
   @media print { .pin, .favourites, .quick-hint { display: none !important; } }
   @media (forced-colors: active) { .recent-chip, .copy-links { border: 1px solid ButtonText; } .pin[aria-pressed='true'] { outline: 2px solid Highlight; } }
 </style>

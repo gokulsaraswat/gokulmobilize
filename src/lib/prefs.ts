@@ -18,6 +18,7 @@ export interface HubPrefs {
   hideFavourites: 'true' | 'false';
   haptics: 'on' | 'off';
   hideQuickKeys: 'true' | 'false';
+  hideDescriptions: 'true' | 'false';
 }
 
 export const PREFS_KEY = 'hub-prefs';
@@ -39,6 +40,7 @@ export const DEFAULT_PREFS: HubPrefs = {
   hideFavourites: 'false',
   haptics: 'on',
   hideQuickKeys: 'false',
+  hideDescriptions: 'false',
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -63,6 +65,7 @@ export function parsePrefs(raw: unknown): HubPrefs {
     hideFavourites: pick(p.hideFavourites, ['true', 'false'], DEFAULT_PREFS.hideFavourites),
     haptics: pick(p.haptics, ['on', 'off'], DEFAULT_PREFS.haptics),
     hideQuickKeys: pick(p.hideQuickKeys, ['true', 'false'], DEFAULT_PREFS.hideQuickKeys),
+    hideDescriptions: pick(p.hideDescriptions, ['true', 'false'], DEFAULT_PREFS.hideDescriptions),
   };
 }
 

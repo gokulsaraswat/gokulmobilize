@@ -1,5 +1,8 @@
 # WORKLOG: gokulmobilize
 
+## 2027-01-01: hide descriptions setting (main)
+- NEW Display settings > App descriptions Shown/Hidden (hideDescriptions pref, pre-paint dataset, junk-safe): icon-first tiles, names/monograms only; search still matches descriptions. Nothing removed.
+
 Master status of all repos: platform/docs/WORKLOG.md (github.com/gokulsaraswat/platform). Update this file after every step. Last updated: 2026-11-25.
 
 ## 2026-12-31 late: number-key quick open (main, local)

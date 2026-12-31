@@ -32,3 +32,9 @@ test('system theme resolves from the OS scheme', () => {
   assert.equal(themeColor({ ...system, contrast: 'high' }, true), '#000000');
   assert.equal(themeColor({ ...system, contrast: 'high' }, false), '#ffffff');
 });
+
+test('hideDescriptions round-trips, junk falls back to shown', () => {
+  assert.equal(parsePrefs({ hideDescriptions: 'true' }).hideDescriptions, 'true');
+  assert.equal(parsePrefs({ hideDescriptions: 'yes' }).hideDescriptions, 'false');
+  assert.equal(parsePrefs({}).hideDescriptions, 'false');
+});
