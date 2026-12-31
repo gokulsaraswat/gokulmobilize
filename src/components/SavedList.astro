@@ -72,13 +72,13 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--card);
+    padding: 0.5rem 0;
+    border-bottom: 1px solid var(--border);
   }
   .list :global(.item) {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
     display: grid;
     min-height: 2.75rem;
     align-content: center;
@@ -98,10 +98,10 @@
     min-height: 2.75rem;
     min-width: 2.75rem;
     padding: 0 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--secondary);
-    color: var(--secondary-foreground);
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted-foreground);
     cursor: pointer;
     transition: opacity var(--motion-duration-micro) var(--motion-ease-enter);
   }

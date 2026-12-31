@@ -103,7 +103,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     background: var(--card);
     color: var(--card-foreground);
     font: inherit;
-    font-size: var(--text-sm);
+    font-size: max(16px, var(--text-sm));
   }
   .search input:focus-visible {
     outline: 2px solid var(--ring);
@@ -127,17 +127,16 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 1rem;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+    gap: 0.5rem 1.5rem;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
   }
   .grid :global(.tile) {
     display: grid;
     gap: 0.25rem;
     min-height: 6.5rem;
-    padding: 1rem;
-    border: 1px solid var(--border);
-    border-radius: 1.25rem;
-    background: var(--card);
+    padding: 1rem 0.25rem;
+    border-top: 1px solid var(--border);
+    background: transparent;
     color: var(--card-foreground);
     text-decoration: none;
     transition:
@@ -145,8 +144,8 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       box-shadow var(--motion-duration-micro) var(--motion-ease-enter);
   }
   .grid :global(a.tile:hover) {
-    transform: translateY(-2px);
-    border-color: rgb(136 214 175 / 35%);
+    border-top-color: rgb(136 214 175 / 45%);
+    background: color-mix(in srgb, var(--primary) 6%, transparent);
   }
   .grid :global(a.tile:active) {
     transform: scale(0.98);
@@ -160,8 +159,8 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     place-items: center;
     width: 3rem;
     height: 3rem;
-    border-radius: 1rem;
-    background: color-mix(in srgb, var(--tile-accent, var(--primary)) 22%, transparent);
+    border-radius: 0.875rem;
+    background: color-mix(in srgb, var(--tile-accent, var(--primary)) 18%, transparent);
     color: var(--tile-accent, var(--primary));
     font-size: var(--text-lg);
     font-weight: 700;
@@ -174,6 +173,8 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     font-size: var(--text-sm);
   }
   .grid .skeleton {
+    border-top: 0;
+    border-radius: 1rem;
     background: var(--muted);
     animation: pulse 1.2s var(--motion-ease-enter) infinite alternate;
   }
