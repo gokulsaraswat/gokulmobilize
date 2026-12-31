@@ -40,6 +40,12 @@ test('hideDescriptions round-trips, junk falls back to shown', () => {
 });
 
 
+test('ambientGlow round-trips, junk falls back to on', () => {
+  assert.equal(parsePrefs({}).ambientGlow, 'true');
+  assert.equal(parsePrefs({ ambientGlow: 'false' }).ambientGlow, 'false');
+  assert.equal(parsePrefs({ ambientGlow: 'yes' }).ambientGlow, 'true');
+});
+
 test('openNewTab: pref round-trips, only cross-origin https opens new tab', () => {
   assert.equal(parsePrefs({}).openNewTab, 'false');
   assert.equal(parsePrefs({ openNewTab: 'true' }).openNewTab, 'true');

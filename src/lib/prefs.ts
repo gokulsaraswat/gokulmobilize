@@ -22,6 +22,7 @@ export interface HubPrefs {
   openNewTab: 'true' | 'false';
   hideBottomNav: 'true' | 'false';
   hideTileFilters: 'true' | 'false';
+  ambientGlow: 'true' | 'false';
 }
 
 export const PREFS_KEY = 'hub-prefs';
@@ -47,6 +48,7 @@ export const DEFAULT_PREFS: HubPrefs = {
   openNewTab: 'false',
   hideBottomNav: 'false',
   hideTileFilters: 'false',
+  ambientGlow: 'true',
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -75,6 +77,7 @@ export function parsePrefs(raw: unknown): HubPrefs {
     openNewTab: pick(p.openNewTab, ['true', 'false'], DEFAULT_PREFS.openNewTab),
     hideBottomNav: pick(p.hideBottomNav, ['true', 'false'], DEFAULT_PREFS.hideBottomNav),
     hideTileFilters: pick(p.hideTileFilters, ['true', 'false'], DEFAULT_PREFS.hideTileFilters),
+    ambientGlow: pick(p.ambientGlow, ['true', 'false'], DEFAULT_PREFS.ambientGlow),
   };
 }
 
