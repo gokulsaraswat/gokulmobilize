@@ -1,5 +1,11 @@
 # WORKLOG: gokulmobilize
 
+## 2027-01-01: human-eye share/settings + tile hold + email login (main)
+- FIXED: Share button also opened Display settings (`.gear` selector matched Share first; aria-expanded/focus landed on Share, broken when share hidden) — settings gear now `.settings-gear` everywhere.
+- Crazy tiles: tap suppression now from release, not party start — holding >3.2s used to open the app on release. Hold 2.5s touch / hover 2s mouse, scroll cancels, unchanged otherwise.
+- Sign-in chooser: Continue with email -> G Crew (one login Google/GitHub/email). Bundled/noscript tile order GSpace first (live order stays crew-editable in G Crew).
+- Tests 97/97; bun transpile ok AccountMenu; astro build not run (no node_modules/private pkgs).
+
 ## 2027-01-01: hide descriptions setting (main)
 - NEW Display settings > App descriptions Shown/Hidden (hideDescriptions pref, pre-paint dataset, junk-safe): icon-first tiles, names/monograms only; search still matches descriptions. Nothing removed.
 

@@ -170,6 +170,10 @@ export default function AccountMenu({ config }: AccountMenuProps) {
                   <span>{opening === provider.id ? 'Opening…' : `Continue with ${provider.label}`}</span>
                 </button>
               ))}
+              <a className="account-provider account-email" href="https://admin-eta-six-83.vercel.app/login">
+                <span>✉ Continue with email</span>
+              </a>
+              <p className="account-muted">One login for every app — Google, GitHub or email.</p>
             </>
           )}
           {view === 'menu' && user && (

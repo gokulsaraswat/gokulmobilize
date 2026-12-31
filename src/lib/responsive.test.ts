@@ -76,4 +76,16 @@ test('crazy tiles: hover 2s survives mouse move, hold party lingers, tap-eat exp
   assert.match(grid, /-webkit-touch-callout: none/);
   const base = read('../layouts/Base.astro');
   assert.match(base, /\.sheet-search \{ position: sticky; top: 3\.2rem;/); // search pinned in sheet
+  assert.match(grid, /if \(holding\) suppressUntil = Date\.now\(\) \+ 700;/); // long hold release never opens app
+});
+
+test('share button never opens settings; email login offered; GSpace first bundled', () => {
+  const base = read('../layouts/Base.astro');
+  assert.match(base, /class="gear settings-gear" aria-label="Display settings"/);
+  assert.match(base, /querySelector<HTMLButtonElement>\('\.settings-gear'\)/);
+  assert.doesNotMatch(base, /querySelector(?:<[^>]+>)?\('\.gear'\)/); // share is .gear too
+  const menu = read('../components/auth/AccountMenu.tsx');
+  assert.match(menu, /Continue with email/);
+  const cfg = JSON.parse(read('../../public/config.mock.json'));
+  assert.equal(cfg.apps[0].id, 'gspace');
 });

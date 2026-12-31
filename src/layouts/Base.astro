@@ -72,7 +72,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
         <span class="share-status" role="status" hidden></span>
       </button>
-      <button type="button" class="gear" aria-label="Display settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="display-settings">
+      <button type="button" class="gear settings-gear" aria-label="Display settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="display-settings">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </header>
@@ -173,11 +173,11 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   let resetArmTimer: number | undefined;
   const disarmReset = () => { window.clearTimeout(resetArmTimer); if (resetButton) { resetButton.textContent = 'Defaults'; delete resetButton.dataset.confirming; } };
   const backdrop = document.querySelector<HTMLElement>('.sheet-backdrop')!;
-  const gear = document.querySelector<HTMLButtonElement>('.gear');
+  const gear = document.querySelector<HTMLButtonElement>('.settings-gear');
   const setBackgroundInert = (on: boolean) => { document.querySelectorAll('body > *:not(.sheet-backdrop)').forEach((el) => { (el as HTMLElement).inert = on; }); };
   const openSheet = () => { backdrop.hidden = false; setBackgroundInert(true); gear?.setAttribute('aria-expanded', 'true'); document.documentElement.style.overflow = 'hidden'; document.querySelector<HTMLButtonElement>('.sheet-close')?.focus(); };
   const closeSheet = () => { disarmReset(); backdrop.hidden = true; setBackgroundInert(false); gear?.setAttribute('aria-expanded', 'false'); document.documentElement.style.overflow = ''; gear?.focus({ preventScroll: true }); };
-  document.querySelector('.gear')?.addEventListener('click', openSheet);
+  gear?.addEventListener('click', openSheet);
   document.querySelector('.bottom-nav-settings')?.addEventListener('click', openSheet);
   (() => { const btn = document.querySelector<HTMLButtonElement>('.back-top'); if (!btn) return;
     const on = () => { btn.hidden = window.scrollY <= 600; }; on();
@@ -373,7 +373,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
       });
       document.querySelector('.update-dismiss')?.addEventListener('click', () => {
         if (wrap) wrap.hidden = true;
-        document.querySelector<HTMLButtonElement>('.gear')?.focus({ preventScroll: true });
+        document.querySelector<HTMLButtonElement>('.settings-gear')?.focus({ preventScroll: true });
       });
     }).catch(() => {});
   }

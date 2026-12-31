@@ -37,9 +37,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   <p class="source-note" hidden>Showing the bundled app list — the live list is not connected yet. Tiles still open the real apps.</p>
   <noscript>
     <ul class="noscript-apps">
+      <li><a href="https://g-space-mauve.vercel.app/">GSpace</a></li>
       <li><a href="https://bestportofolio.vercel.app/">Portfolio</a></li>
       <li><a href="https://admin-eta-six-83.vercel.app/login">G Crew</a></li>
-      <li><a href="https://g-space-mauve.vercel.app/">GSpace</a></li>
       <li><a href="https://gokulsaraswat.github.io/Markdown-studio/">InkForge (Markdown Studio)</a></li>
     </ul>
   </noscript>
@@ -288,7 +288,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   });
   // Typing placeholder cycles app names; calm under reduce-motion/hidden tab.
   (() => {
-    const words = ['Search apps', 'Try Portfolio…', 'Try GSpace…', 'Try InkForge…', 'Try G Crew…'];
+    const words = ['Search apps', 'Try GSpace…', 'Try Portfolio…', 'Try InkForge…', 'Try G Crew…'];
     let word = 0; let chars = words[0].length; let deleting = true; let timer = 0;
     const tick = () => {
       if (search.value || document.hidden || loadPrefs().reduceMotion === 'true') { search.placeholder = 'Search apps'; timer = window.setTimeout(tick, 2000); return; }
@@ -313,6 +313,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     const release = () => {
       window.clearTimeout(timer);
       if (!active?.classList.contains('is-crazy')) { active = null; holding = false; return; }
+      // Suppress from RELEASE, not party start: holding past start+700ms
+      // used to let the release tap open the app anyway.
+      if (holding) suppressUntil = Date.now() + 700;
       const tile = active; holding = false;
       window.clearTimeout(linger);
       linger = window.setTimeout(() => { tile.classList.remove('is-crazy'); if (active === tile) active = null; }, 2400);

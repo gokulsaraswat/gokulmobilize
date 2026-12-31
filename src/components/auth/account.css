@@ -47,6 +47,7 @@
   transition: background-color var(--motion-duration-micro) ease;
 }
 .account-provider:hover { opacity: 0.85; }
+.account-email { text-decoration: none; }
 .account-provider:disabled { opacity: 0.6; cursor: progress; }
 
 .account-who { display: flex; flex-direction: column; gap: 2px; padding: 4px 4px 10px; border-bottom: 1px solid var(--border); }
