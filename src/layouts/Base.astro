@@ -114,9 +114,10 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     <main id="main" tabindex="-1"><slot /></main>
     <nav class="bottom-nav" aria-label="Quick navigation">
       <a href="#apps-heading" class="bottom-nav-item is-current"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Apps</span></a>
-      <a href="#saved-heading" class="bottom-nav-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Saved</span></a>
+      <a href="#saved-heading" class="bottom-nav-item bottom-nav-saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Saved</span></a>
       <button type="button" class="bottom-nav-item bottom-nav-settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg><span>Settings</span></button>
     </nav>
+    <p class="nav-toast" role="status" hidden></p>
     <button type="button" class="back-top" aria-label="Back to top" hidden>↑</button>
     <div class="install-wrap" hidden>
       <button type="button" class="install" aria-expanded="false" aria-controls="install-hint">Install Apps</button>
@@ -180,6 +181,30 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     const on = () => { btn.hidden = window.scrollY <= 600; }; on();
     window.addEventListener('scroll', on, { passive: true });
     btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' })); })();
+  // Bottom nav: Saved with nothing saved must answer, not dead-tap; the
+  // current pill follows the tapped section (Settings opens a sheet, so it
+  // never becomes "current").
+  (() => {
+    const items = [...document.querySelectorAll<HTMLElement>('.bottom-nav-item:not(.bottom-nav-settings)')];
+    const toast = document.querySelector<HTMLElement>('.nav-toast');
+    let toastTimer: number | undefined;
+    const setCurrent = (link: HTMLElement) => items.forEach((item) => item.classList.toggle('is-current', item === link));
+    if (location.hash === '#saved-heading') { const saved = document.querySelector<HTMLElement>('.bottom-nav-saved'); if (saved) setCurrent(saved); }
+    items.forEach((link) => link.addEventListener('click', (event) => {
+      const savedSection = document.querySelector<HTMLElement>('.saved');
+      if (link.classList.contains('bottom-nav-saved') && (!savedSection || savedSection.hidden)) {
+        event.preventDefault();
+        if (toast) {
+          toast.textContent = 'Nothing saved yet — save a blog or course from the Portfolio and it lands here.';
+          toast.hidden = false;
+          window.clearTimeout(toastTimer);
+          toastTimer = window.setTimeout(() => { toast.hidden = true; }, 3600);
+        }
+        return;
+      }
+      setCurrent(link);
+    }));
+  })();
   document.querySelector('.share-btn')?.addEventListener('click', async () => {
     const status = document.querySelector<HTMLElement>('.share-status');
     try {
@@ -477,6 +502,10 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   .skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 70; padding: 0.625rem 1rem; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-weight: 600; text-decoration: none; transition: top 0.15s ease; }
   .skip-link:focus-visible { top: max(0.75rem, env(safe-area-inset-top)); outline: 2px solid var(--ring); outline-offset: 2px; }
   main:focus { outline: none; }
+  html { scroll-padding-top: calc(5rem + env(safe-area-inset-top)); }
+  #language-select { font-size: 1rem; max-width: 100%; }
+  .nav-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(5.75rem + env(safe-area-inset-bottom)); z-index: 56; width: max-content; max-width: calc(100dvw - 2rem); margin: 0; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--popover); color: var(--popover-foreground); font-size: var(--text-sm); text-align: center; box-shadow: var(--shadow-lg); }
+  @media print { .nav-toast { display: none !important; } }
   .chips button[aria-checked='true'] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
   @media (pointer: coarse) { a, button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; } }
   .brand { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; color: var(--foreground); text-decoration: none; font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }
@@ -548,6 +577,25 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     html[data-hide-bottom-nav='true'] .bottom-nav { display: none; }
     body { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); }
     html[data-hide-bottom-nav='true'] body { padding-bottom: 0; }
+    /* Floating pills stack ABOVE the bottom nav, never over its tap targets:
+       install/update clear it, hint clears install, back-to-top clears both,
+       and the page keeps enough bottom room for the whole stack. */
+    .install-wrap, .update-wrap { bottom: calc(5.25rem + env(safe-area-inset-bottom)); }
+    .install-hint { bottom: calc(8.75rem + env(safe-area-inset-bottom)); }
+    body.install-shown { padding-bottom: calc(9.75rem + env(safe-area-inset-bottom)); }
+    body.install-shown .back-top { bottom: calc(9.25rem + env(safe-area-inset-bottom)); }
+    html[data-hide-bottom-nav='true'] .install-wrap, html[data-hide-bottom-nav='true'] .update-wrap { bottom: max(1rem, env(safe-area-inset-bottom)); }
+    html[data-hide-bottom-nav='true'] .install-hint { bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.5rem); }
+    html[data-hide-bottom-nav='true'] body.install-shown { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+    html[data-hide-bottom-nav='true'] body.install-shown .back-top { bottom: calc(6rem + env(safe-area-inset-bottom)); }
+    .brand-name { white-space: nowrap; }
+    @media (max-width: 22.5rem) { .brand-name { display: none; } }
+    @media (max-height: 30rem) and (orientation: landscape) {
+      .bottom-nav-item { min-height: 2.75rem; }
+      .bottom-nav-item span { display: none; }
+      body { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+      body.install-shown { padding-bottom: calc(8.75rem + env(safe-area-inset-bottom)); }
+    }
   }
   @keyframes bottom-nav-in { from { opacity: 0; transform: translateY(16px) scale(.97); } to { opacity: 1; transform: none; } }
   .bottom-nav-item { flex: 1; min-height: 3rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .125rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); font: inherit; font-size: .625rem; font-weight: 600; line-height: 1; text-decoration: none; cursor: pointer; transition: transform .18s cubic-bezier(.22,1,.36,1), background-color .18s, color .18s; }

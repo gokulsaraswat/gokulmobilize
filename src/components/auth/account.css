@@ -93,6 +93,12 @@ html[data-glass='off'] .account-panel { background: var(--popover); backdrop-fil
   .account-panel { background: var(--popover); backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
 body.install-shown .account-notice { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 3.75rem); }
+@media (max-width: 40rem) {
+  .account-notice { bottom: calc(5.75rem + env(safe-area-inset-bottom)); }
+  body.install-shown .account-notice { bottom: calc(9.5rem + env(safe-area-inset-bottom)); }
+  html[data-hide-bottom-nav='true'] .account-notice { bottom: max(1.25rem, env(safe-area-inset-bottom)); }
+  html[data-hide-bottom-nav='true'] body.install-shown .account-notice { bottom: calc(max(1.25rem, env(safe-area-inset-bottom)) + 3.75rem); }
+}
 @media (prefers-reduced-motion: reduce) {
   .account-panel { animation: none; }
   .account-btn, .account-avatar, .account-notice { transition: none; }
