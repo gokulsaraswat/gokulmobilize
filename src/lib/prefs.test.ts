@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_PREFS, parsePrefs, resolveTheme, themeColor } from './prefs.ts';
+import { DEFAULT_PREFS, opensInNewTab, parsePrefs, resolveTheme, themeColor } from './prefs.ts';
 
 test('defaults are dark soft-green normal contrast', () => {
   assert.deepEqual(parsePrefs(null), DEFAULT_PREFS);
@@ -37,4 +37,17 @@ test('hideDescriptions round-trips, junk falls back to shown', () => {
   assert.equal(parsePrefs({ hideDescriptions: 'true' }).hideDescriptions, 'true');
   assert.equal(parsePrefs({ hideDescriptions: 'yes' }).hideDescriptions, 'false');
   assert.equal(parsePrefs({}).hideDescriptions, 'false');
+});
+
+
+test('openNewTab: pref round-trips, only cross-origin https opens new tab', () => {
+  assert.equal(parsePrefs({}).openNewTab, 'false');
+  assert.equal(parsePrefs({ openNewTab: 'true' }).openNewTab, 'true');
+  assert.equal(parsePrefs({ openNewTab: 'yes' }).openNewTab, 'false');
+  const on = { ...DEFAULT_PREFS, openNewTab: 'true' as const };
+  assert.equal(opensInNewTab(on, 'https://g-space-mauve.vercel.app/', 'https://gokulmobilize.vercel.app'), true);
+  assert.equal(opensInNewTab(on, 'https://gokulmobilize.vercel.app/apps/', 'https://gokulmobilize.vercel.app'), false);
+  assert.equal(opensInNewTab(on, '/apps/faq', 'https://gokulmobilize.vercel.app'), false);
+  assert.equal(opensInNewTab(on, 'http://example.com/', 'https://gokulmobilize.vercel.app'), false);
+  assert.equal(opensInNewTab(DEFAULT_PREFS, 'https://g-space-mauve.vercel.app/', 'https://gokulmobilize.vercel.app'), false);
 });

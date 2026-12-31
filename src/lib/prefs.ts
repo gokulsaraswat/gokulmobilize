@@ -19,6 +19,7 @@ export interface HubPrefs {
   haptics: 'on' | 'off';
   hideQuickKeys: 'true' | 'false';
   hideDescriptions: 'true' | 'false';
+  openNewTab: 'true' | 'false';
 }
 
 export const PREFS_KEY = 'hub-prefs';
@@ -41,6 +42,7 @@ export const DEFAULT_PREFS: HubPrefs = {
   haptics: 'on',
   hideQuickKeys: 'false',
   hideDescriptions: 'false',
+  openNewTab: 'false',
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -66,6 +68,7 @@ export function parsePrefs(raw: unknown): HubPrefs {
     haptics: pick(p.haptics, ['on', 'off'], DEFAULT_PREFS.haptics),
     hideQuickKeys: pick(p.hideQuickKeys, ['true', 'false'], DEFAULT_PREFS.hideQuickKeys),
     hideDescriptions: pick(p.hideDescriptions, ['true', 'false'], DEFAULT_PREFS.hideDescriptions),
+    openNewTab: pick(p.openNewTab, ['true', 'false'], DEFAULT_PREFS.openNewTab),
   };
 }
 
@@ -78,4 +81,18 @@ export function themeColor(prefs: HubPrefs, systemDark: boolean): string {
   const resolved = resolveTheme(prefs, systemDark);
   if (prefs.contrast === 'high') return resolved === 'light' ? '#ffffff' : '#000000';
   return resolved === 'light' ? '#f4f8f5' : '#0d1512';
+}
+
+
+/** New-tab opening applies only to cross-origin https app links: same-origin
+ *  paths and junk hrefs stay in this tab (native in-app-browser links are
+ *  handled by their own click path and never get a target). */
+export function opensInNewTab(prefs: HubPrefs, href: string, origin: string): boolean {
+  if (prefs.openNewTab !== 'true') return false;
+  try {
+    const url = new URL(href, origin);
+    return url.protocol === 'https:' && url.origin !== new URL(origin).origin;
+  } catch {
+    return false;
+  }
 }

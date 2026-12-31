@@ -59,7 +59,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   import { createConfigStore } from '../lib/hub-config';
   import { renderTiles } from '../lib/render-tiles';
   import { normalizeSearch } from '../lib/search';
-  import { parsePrefs, PREFS_KEY } from '../lib/prefs';
+  import { opensInNewTab, parsePrefs, PREFS_KEY } from '../lib/prefs';
   import { parseRecents, recordRecent, RECENTS_KEY, type RecentEntry } from '../lib/recents';
   import { parseFavourites, pinnedFirst, toggleFavourite, FAVOURITES_KEY } from '../lib/favourites';
   import { isTypingTarget, quickOpenIndex } from '../lib/quick-open';
@@ -151,6 +151,14 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       return 0;
     });
     const finalOrder = pinnedFirst(ordered, favourites, (li) => li.dataset.appId!);
+    // Open-in-new-tab setting: cross-origin https tiles only; native
+    // in-app-browser links keep their own click path (no target).
+    items.forEach((li) => {
+      const a = li.querySelector<HTMLAnchorElement>('a.tile');
+      if (!a || a.dataset.openInBrowser !== undefined) return;
+      if (opensInNewTab(prefs, a.href, location.origin)) { a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+      else if (a.target === '_blank') { a.removeAttribute('target'); a.removeAttribute('rel'); }
+    });
     // appendChild moves nodes: a focused tile keeps focus across reorder.
     finalOrder.forEach((li) => grid.appendChild(li));
     items.forEach((li) => {
@@ -239,7 +247,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   window.addEventListener('online', syncConn);
   syncConn();
   document.addEventListener('keydown', (event) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || event.isComposing || isTypingTarget(event.target)) return;
+    // Never open an app behind the settings sheet / account panel.
+    if (document.querySelector('.sheet-backdrop:not([hidden]), .account-panel')) return;
     if (loadPrefs().hideQuickKeys === 'true') return;
     const visible = tileItems().filter((li) => !li.hidden);
     const index = quickOpenIndex(event.key, visible.length);
