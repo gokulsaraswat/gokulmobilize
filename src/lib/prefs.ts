@@ -27,6 +27,9 @@ export interface HubPrefs {
   notifications: 'true' | 'false';
   language: string;
   analytics: 'true' | 'false';
+  fontFamily: 'system' | 'rounded' | 'serif' | 'mono';
+  transitionStyle: 'spring' | 'smooth' | 'fade' | 'none';
+  errorStyle: 'crazy' | 'calm';
 }
 
 export const PREFS_KEY = 'hub-prefs';
@@ -57,6 +60,9 @@ export const DEFAULT_PREFS: HubPrefs = {
   notifications: 'false',
   language: 'auto',
   analytics: 'true',
+  fontFamily: 'system',
+  transitionStyle: 'spring',
+  errorStyle: 'crazy',
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -90,6 +96,9 @@ export function parsePrefs(raw: unknown): HubPrefs {
     notifications: pick(p.notifications, ['true', 'false'], DEFAULT_PREFS.notifications),
     language: typeof p.language === 'string' && (/^[a-z]{2,3}$/.test(p.language) || p.language === 'auto') ? p.language : 'auto',
     analytics: pick(p.analytics, ['true', 'false'], DEFAULT_PREFS.analytics),
+    fontFamily: pick(p.fontFamily, ['system', 'rounded', 'serif', 'mono'], DEFAULT_PREFS.fontFamily),
+    transitionStyle: pick(p.transitionStyle, ['spring', 'smooth', 'fade', 'none'], DEFAULT_PREFS.transitionStyle),
+    errorStyle: pick(p.errorStyle, ['crazy', 'calm'], DEFAULT_PREFS.errorStyle),
   };
 }
 

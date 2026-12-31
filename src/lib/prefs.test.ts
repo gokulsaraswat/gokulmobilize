@@ -52,6 +52,9 @@ test('crazyTiles on, notifications off by default (Ft)', () => {
   assert.equal(parsePrefs({}).notifications, 'false');
   assert.equal(parsePrefs({ notifications: 'true' }).notifications, 'true');
   assert.equal(parsePrefs({ notifications: 'yes' }).notifications, 'false');
+  assert.equal(parsePrefs({ fontFamily: 'serif', errorStyle: 'calm' }).fontFamily, 'serif');
+  assert.equal(parsePrefs({ fontFamily: 'comic' }).fontFamily, 'system');
+  assert.equal(parsePrefs({}).errorStyle, 'crazy');
 });
 
 test('openNewTab: pref round-trips, only cross-origin https opens new tab', () => {

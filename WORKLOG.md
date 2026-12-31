@@ -182,3 +182,5 @@ Master status of all repos: platform/docs/WORKLOG.md (github.com/gokulsaraswat/p
 - 2027-01-01 Ft answers: big tiles + crazy GIF-style party only on touch hold 2.5s / mouse hover 2s (scroll/move/release cancels, hold suppresses tap; crazyTiles setting, reduce-motion calm); G Crew wording; notifications off by default (Minimal opt-in). Tests 87/87.
 
 - 2027-01-01 Ft round: 12 colour themes, language select (Indian+major, auto detect), analytics anonymous/off. Offline PWA + Capacitor APK path already present. Tests 87/87.
+
+- 2027-01-01 Ft rounds: font/transition/error-style settings, crazy 404, voice search, glass back-to-top (NO scroll progress), blurred GS skeleton tiles.
