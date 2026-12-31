@@ -20,7 +20,7 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="description" content={description} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Gokul’s apps" />
@@ -44,11 +44,29 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
       </header>
     )}
     <main><slot /></main>
+    <button type="button" class="install" hidden>Install Apps</button>
     <Footer siteName="Gokul’s apps" basePath={base} linkComponent={native ? FileLink : undefined} />
   </body>
 </html>
 
 <script>
+  let installPrompt: any;
+  const installButton = document.querySelector<HTMLButtonElement>('.install');
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    installPrompt = event;
+    if (installButton) installButton.hidden = false;
+  });
+  installButton?.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt = undefined;
+    installButton.hidden = true;
+  });
+  window.addEventListener('appinstalled', () => {
+    if (installButton) installButton.hidden = true;
+  });
   if (import.meta.env.PROD && import.meta.env.PUBLIC_HUB_NATIVE !== 'true' && 'serviceWorker' in navigator) {
     const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` });
@@ -107,9 +125,25 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
     justify-content: flex-end;
     align-items: center;
   }
+  .install {
+    position: fixed;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(1rem, env(safe-area-inset-bottom));
+    z-index: 50;
+    min-height: 2.75rem;
+    padding: 0 1.25rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--primary);
+    color: var(--primary-foreground);
+    font: inherit;
+    font-weight: 600;
+    box-shadow: var(--shadow-lg);
+    cursor: pointer;
+  }
   main {
     max-width: 64rem;
     margin-inline: auto;
-    padding: 1.5rem 1rem 3rem;
+    padding: 1.5rem max(1rem, env(safe-area-inset-right)) max(3rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
 </style>
