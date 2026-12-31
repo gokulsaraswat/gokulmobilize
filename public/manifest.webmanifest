@@ -1,7 +1,7 @@
 {
-  "name": "Gokul’s apps",
+  "name": "Gokul\u2019s apps",
   "short_name": "Apps",
-  "description": "All of Gokul Saraswat’s apps in one place.",
+  "description": "All of Gokul Saraswat\u2019s apps in one place.",
   "start_url": "/apps/",
   "scope": "/apps/",
   "display": "standalone",
@@ -31,6 +31,6 @@
   "id": "/apps/",
   "lang": "en",
   "dir": "ltr",
-  "theme_color": "#ffffff",
-  "background_color": "#ffffff"
+  "theme_color": "#0d1512",
+  "background_color": "#0d1512"
 }
