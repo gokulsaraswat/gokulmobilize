@@ -23,6 +23,8 @@ export interface HubPrefs {
   hideBottomNav: 'true' | 'false';
   hideTileFilters: 'true' | 'false';
   ambientGlow: 'true' | 'false';
+  crazyTiles: 'true' | 'false';
+  notifications: 'true' | 'false';
 }
 
 export const PREFS_KEY = 'hub-prefs';
@@ -49,6 +51,8 @@ export const DEFAULT_PREFS: HubPrefs = {
   hideBottomNav: 'false',
   hideTileFilters: 'false',
   ambientGlow: 'true',
+  crazyTiles: 'true',
+  notifications: 'false',
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -78,6 +82,8 @@ export function parsePrefs(raw: unknown): HubPrefs {
     hideBottomNav: pick(p.hideBottomNav, ['true', 'false'], DEFAULT_PREFS.hideBottomNav),
     hideTileFilters: pick(p.hideTileFilters, ['true', 'false'], DEFAULT_PREFS.hideTileFilters),
     ambientGlow: pick(p.ambientGlow, ['true', 'false'], DEFAULT_PREFS.ambientGlow),
+    crazyTiles: pick(p.crazyTiles, ['true', 'false'], DEFAULT_PREFS.crazyTiles),
+    notifications: pick(p.notifications, ['true', 'false'], DEFAULT_PREFS.notifications),
   };
 }
 

@@ -178,3 +178,5 @@ Master status of all repos: platform/docs/WORKLOG.md (github.com/gokulsaraswat/p
 - 2027-01-01 design iteration (Ft standard): phone bottom navigation glass pill Apps/Saved/Settings (safe-area, hideBottomNav setting), one-line filter chips All/Pinned/Recent horizontal scroll (hideTileFilters), typing search placeholder (reduce-motion calm, one clear cross, quick-hint line removed), staggered tile entrance + brand-gradient monograms with hover lift, tighter head spacing. CI workflow_dispatch added. No GIF/video: animated brand gradient instead of heavy media on a launcher.
 
 - 2027-01-01 design iteration 2: Ambient glow setting (default on, pre-paint; off/high-contrast = flat, reduce-motion calms) + drifting hub glow + bottom-nav current-icon pop. Tests 86/86. Deploy of design slice pending Vercel webhook retry.
+
+- 2027-01-01 Ft answers: big tiles + crazy GIF-style party only on touch hold 2.5s / mouse hover 2s (scroll/move/release cancels, hold suppresses tap; crazyTiles setting, reduce-motion calm); G Crew wording; notifications off by default (Minimal opt-in). Tests 87/87.

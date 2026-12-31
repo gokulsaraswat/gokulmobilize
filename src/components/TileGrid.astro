@@ -38,7 +38,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   <noscript>
     <ul class="noscript-apps">
       <li><a href="https://bestportofolio.vercel.app/">Portfolio</a></li>
-      <li><a href="https://admin-eta-six-83.vercel.app/login">Super Admin</a></li>
+      <li><a href="https://admin-eta-six-83.vercel.app/login">G Crew</a></li>
       <li><a href="https://g-space-mauve.vercel.app/">GSpace</a></li>
       <li><a href="https://gokulsaraswat.github.io/Markdown-studio/">InkForge (Markdown Studio)</a></li>
     </ul>
@@ -280,7 +280,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   });
   // Typing placeholder cycles app names; calm under reduce-motion/hidden tab.
   (() => {
-    const words = ['Search apps', 'Try Portfolio…', 'Try GSpace…', 'Try InkForge…', 'Try Super Admin…'];
+    const words = ['Search apps', 'Try Portfolio…', 'Try GSpace…', 'Try InkForge…', 'Try G Crew…'];
     let word = 0; let chars = words[0].length; let deleting = true; let timer = 0;
     const tick = () => {
       if (search.value || document.hidden || loadPrefs().reduceMotion === 'true') { search.placeholder = 'Search apps'; timer = window.setTimeout(tick, 2000); return; }
@@ -292,6 +292,38 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       timer = window.setTimeout(tick, deleting ? 28 : 62);
     };
     timer = window.setTimeout(tick, 1800);
+  })();
+  // Crazy tiles (Ft): GIF-style party ONLY on purpose — touch hold 2.5s or
+  // mouse hover 2s. Scroll/move/release cancels, so scrolling never triggers
+  // it; a completed hold suppresses the tap so the app does not open.
+  (() => {
+    let timer = 0; let active: HTMLElement | null = null; let startX = 0; let startY = 0; let suppressClick = false;
+    const stop = () => { window.clearTimeout(timer); active?.classList.remove('is-crazy'); active = null; };
+    const arm = (tile: HTMLElement, ms: number) => {
+      if (loadPrefs().crazyTiles !== 'true' || loadPrefs().reduceMotion === 'true') return;
+      stop(); active = tile;
+      timer = window.setTimeout(() => { tile.classList.add('is-crazy'); suppressClick = true; buzz(); }, ms);
+    };
+    grid.addEventListener('pointerdown', (e) => {
+      const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile'); if (!tile) return;
+      if (e.pointerType === 'mouse') return; // mouse uses hover below
+      startX = e.clientX; startY = e.clientY; arm(tile, 2500);
+    });
+    grid.addEventListener('pointermove', (e) => { if (active && Math.hypot(e.clientX - startX, e.clientY - startY) > 12) stop(); });
+    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) grid.addEventListener(ev, stop);
+    window.addEventListener('scroll', stop, { passive: true });
+    grid.addEventListener('contextmenu', (e) => { if (active) e.preventDefault(); });
+    grid.addEventListener('click', (e) => { if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+    if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      grid.addEventListener('mouseover', (e) => {
+        const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile');
+        if (tile && tile !== active) arm(tile, 2000);
+      });
+      grid.addEventListener('mouseout', (e) => {
+        const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile');
+        if (tile && tile === active && !tile.contains(e.relatedTarget as Node)) stop();
+      });
+    }
   })();
   store.subscribe((config, source) => {
     painted = true;
@@ -438,7 +470,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   .grid :global(.tile) {
     display: grid;
     gap: 0.375rem;
-    min-height: 7.5rem;
+    min-height: 9rem;
     align-content: start;
     padding: 1rem 0.25rem;
     border-top: 1px solid var(--border);
@@ -463,8 +495,8 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   .grid :global(.monogram) {
     display: grid;
     place-items: center;
-    width: 3.5rem;
-    height: 3.5rem;
+    width: 4.25rem;
+    height: 4.25rem;
     border-radius: 1.1rem;
     background: color-mix(in srgb, var(--tile-accent, var(--primary)) 18%, transparent);
     color: var(--tile-accent, var(--primary));
@@ -593,4 +625,13 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   .grid :global(a.tile:hover .monogram) { transform: translateY(-2px) rotate(-3deg) scale(1.05); }
   @media (prefers-reduced-motion: reduce) { .grid > li[data-app-id] { animation: none; } }
   :global(html[data-reduce-motion='true']) .grid > li[data-app-id] { animation: none; }
+
+  /* Crazy tile party: animated gradient sweep + bouncing monogram (GIF feel,
+     no heavy GIF file). Only .is-crazy (hold/hover gate in script). */
+  .grid :global(a.tile.is-crazy) { background: linear-gradient(120deg, color-mix(in srgb, var(--tile-accent, var(--primary)) 45%, transparent), color-mix(in srgb, var(--primary) 35%, transparent), color-mix(in srgb, var(--tile-accent, var(--primary)) 45%, transparent)); background-size: 220% 220%; border-radius: 1.25rem; animation: tile-crazy-bg .7s linear infinite, tile-crazy-wiggle .45s ease-in-out infinite; }
+  .grid :global(a.tile.is-crazy .monogram) { animation: tile-crazy-pop .45s cubic-bezier(.22,1,.36,1) infinite alternate; }
+  @keyframes tile-crazy-bg { from { background-position: 0% 50%; } to { background-position: 220% 50%; } }
+  @keyframes tile-crazy-wiggle { 0%,100% { transform: rotate(-1.2deg) scale(1.03); } 50% { transform: rotate(1.2deg) scale(1.06); } }
+  @keyframes tile-crazy-pop { from { transform: translateY(0) rotate(-6deg) scale(1); } to { transform: translateY(-8px) rotate(6deg) scale(1.18); } }
+  :global(html[data-reduce-motion='true']) .grid :global(a.tile.is-crazy), :global(html[data-reduce-motion='true']) .grid :global(a.tile.is-crazy .monogram) { animation: none; }
 </style>

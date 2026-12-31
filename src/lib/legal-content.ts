@@ -12,7 +12,7 @@ export const legalContent: Record<string, LegalSection[]> = {
   about: [
     {
       heading: "What this is",
-      body: "Gokul's apps is a single hub for Gokul Saraswat's apps: Portfolio, Super Admin, GSpace and InkForge (Markdown Studio). Each tile opens the live app. The hub itself is a lightweight, installable web app that also works offline once loaded.",
+      body: "Gokul's apps is a single hub for Gokul Saraswat's apps: Portfolio, G Crew, GSpace and InkForge (Markdown Studio). Each tile opens the live app. The hub itself is a lightweight, installable web app that also works offline once loaded.",
     },
     {
       heading: "No account needed",
@@ -118,7 +118,7 @@ export const legalContent: Record<string, LegalSection[]> = {
 export const sitemapLinks: { href: string; label: string }[] = [
   { href: "/apps/", label: "Apps (home)" },
   { href: "https://bestportofolio.vercel.app/", label: "Portfolio" },
-  { href: "https://admin-eta-six-83.vercel.app/login", label: "Super Admin" },
+  { href: "https://admin-eta-six-83.vercel.app/login", label: "G Crew" },
   { href: "https://g-space-mauve.vercel.app/", label: "GSpace" },
   { href: "https://gokulsaraswat.github.io/Markdown-studio/", label: "InkForge (Markdown Studio)" },
   { href: "/apps/about", label: "About" },

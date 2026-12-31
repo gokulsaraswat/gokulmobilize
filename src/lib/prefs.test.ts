@@ -46,6 +46,14 @@ test('ambientGlow round-trips, junk falls back to on', () => {
   assert.equal(parsePrefs({ ambientGlow: 'yes' }).ambientGlow, 'true');
 });
 
+test('crazyTiles on, notifications off by default (Ft)', () => {
+  assert.equal(parsePrefs({}).crazyTiles, 'true');
+  assert.equal(parsePrefs({ crazyTiles: 'false' }).crazyTiles, 'false');
+  assert.equal(parsePrefs({}).notifications, 'false');
+  assert.equal(parsePrefs({ notifications: 'true' }).notifications, 'true');
+  assert.equal(parsePrefs({ notifications: 'yes' }).notifications, 'false');
+});
+
 test('openNewTab: pref round-trips, only cross-origin https opens new tab', () => {
   assert.equal(parsePrefs({}).openNewTab, 'false');
   assert.equal(parsePrefs({ openNewTab: 'true' }).openNewTab, 'true');
