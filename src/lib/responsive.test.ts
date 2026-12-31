@@ -54,3 +54,14 @@ test('settings sheet chips one-line scroll, head stays reachable', () => {
   assert.match(base, /\.sheet-head \{ position: sticky;/);
   assert.match(base, /\.sheet \{ width: min\(28rem, 100%\); max-height: 100%;/);
 });
+
+test('settings search filters rows; voice result actually filters tiles', () => {
+  const base = read('../layouts/Base.astro');
+  assert.match(base, /sheet-search-input/);
+  assert.match(base, /querySelectorAll<HTMLElement>\('\.sheet \.sheet-row'\)/);
+  assert.match(base, /r\.dataset\.fontFamily=pick\(p\.fontFamily/); // pre-paint parity
+  assert.match(base, /document\.documentElement\.dir = \(prefs\.language === 'ar'/);
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /transcript \?\? ''\)\.slice\(0, 100\); clear\.hidden = search\.value === ''; applySearch\(\); applyOrderAndRecents\(\);/);
+  assert.match(grid, /Voice search unavailable/);
+});

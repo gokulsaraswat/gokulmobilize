@@ -105,9 +105,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   };
   const clear = document.querySelector<HTMLButtonElement>('.search .clear')!;
   search.addEventListener('input', () => { clear.hidden = search.value === ''; applySearch(); });
-  clear.addEventListener('click', () => { search.value = ''; clear.hidden = true; applySearch(); search.focus(); });
+  clear.addEventListener('click', () => { search.value = ''; clear.hidden = true; applySearch(); applyOrderAndRecents(); search.focus(); });
   search.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && search.value) { search.value = ''; clear.hidden = true; applySearch(); }
+    if (event.key === 'Escape' && search.value) { search.value = ''; clear.hidden = true; applySearch(); applyOrderAndRecents(); }
   });
   const template = document.querySelector<HTMLTemplateElement>('#tile-template')!;
   const store = createConfigStore(grid.dataset.configUrl!, undefined, undefined, grid.dataset.fallbackUrl);
@@ -274,7 +274,8 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     const Rec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!Rec) { search.focus(); return; }
     const rec = new Rec(); rec.lang = document.documentElement.lang || 'en-IN';
-    rec.onresult = (e: any) => { search.value = e.results[0][0].transcript; applyOrderAndRecents(); };
+    rec.onresult = (e: any) => { search.value = String(e.results?.[0]?.[0]?.transcript ?? '').slice(0, 100); clear.hidden = search.value === ''; applySearch(); applyOrderAndRecents(); search.focus(); };
+    rec.onerror = () => { status.textContent = 'Voice search unavailable — type to search apps.'; status.hidden = false; search.focus(); };
     try { rec.start(); } catch { search.focus(); }
   });
 
