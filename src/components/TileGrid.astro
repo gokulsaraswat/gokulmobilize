@@ -5,10 +5,16 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
 ---
 
 <section aria-labelledby="apps-heading">
-  <h1 id="apps-heading">Apps</h1>
+  <div class="head">
+    <h1 id="apps-heading">Apps</h1>
+    <label class="search">
+      <span class="sr-only">Search apps</span>
+      <input type="search" placeholder="Search apps" autocomplete="off" />
+    </label>
+  </div>
   <p class="status" role="status" hidden></p>
   <ul class="grid" data-config-url={configUrl} data-fallback-url={fallbackUrl} aria-busy="true">
-    {Array.from({ length: 5 }, () => <li class="tile skeleton" aria-hidden="true"></li>)}
+    {Array.from({ length: 4 }, () => <li class="tile skeleton" aria-hidden="true"></li>)}
   </ul>
   <template id="tile-template">
     <li>
@@ -26,6 +32,23 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   import { renderTiles } from '../lib/render-tiles';
 
   const grid = document.querySelector<HTMLUListElement>('.grid')!;
+  const search = document.querySelector<HTMLInputElement>('.search input')!;
+  let painted = false;
+  const applySearch = () => {
+    const query = search.value.trim().toLowerCase();
+    let visible = 0;
+    grid.querySelectorAll<HTMLLIElement>(':scope > li').forEach((item) => {
+      const match = !query || (item.textContent ?? '').toLowerCase().includes(query);
+      item.hidden = !match;
+      if (match) visible += 1;
+    });
+    if (painted) {
+      status.textContent =
+        grid.childElementCount === 0 ? 'No apps to show yet.' : visible === 0 ? `No apps match “${search.value.trim()}”.` : '';
+      status.hidden = status.textContent === '';
+    }
+  };
+  search.addEventListener('input', applySearch);
   const status = document.querySelector<HTMLParagraphElement>('.status')!;
   const template = document.querySelector<HTMLTemplateElement>('#tile-template')!;
   const store = createConfigStore(grid.dataset.configUrl!, undefined, undefined, grid.dataset.fallbackUrl);
@@ -42,13 +65,10 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     });
   }
 
-  let painted = false;
   store.subscribe((config) => {
     painted = true;
     renderTiles(grid, template, config, target);
-    const empty = grid.childElementCount === 0;
-    status.textContent = empty ? 'No apps to show yet.' : '';
-    status.hidden = !empty;
+    applySearch();
   });
   store.load().then(() => {
     if (painted) return;
@@ -62,9 +82,45 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
 </script>
 
 <style>
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1rem;
+    margin-bottom: 1rem;
+  }
   h1 {
     font-size: var(--text-2xl);
-    margin: 0 0 1rem;
+    margin: 0;
+    flex: 1;
+  }
+  .search input {
+    min-height: 2.75rem;
+    width: min(16rem, 100%);
+    padding: 0 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--card);
+    color: var(--card-foreground);
+    font: inherit;
+    font-size: var(--text-sm);
+  }
+  .search input:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  @media (max-width: 30rem) {
+    .search, .search input {
+      width: 100%;
+    }
   }
   .grid {
     list-style: none;

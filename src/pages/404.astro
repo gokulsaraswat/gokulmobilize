@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<Base title="Page not found · Gokul’s apps">
+  <h1>Page not found</h1>
+  <p>That page does not exist in the hub.</p>
+  <p><a href={`${base}/`}>Go to Apps</a></p>
+</Base>
+
+<style>
+  h1 {
+    font-size: var(--text-2xl);
+    margin: 0 0 1rem;
+  }
+  p {
+    color: var(--muted-foreground);
+  }
+  a {
+    color: inherit;
+    font-weight: 600;
+    text-underline-offset: 4px;
+  }
+</style>

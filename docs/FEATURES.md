@@ -22,14 +22,14 @@ Island audit: no `client:*` directive anywhere in `src/`. React renders only at 
 ## Routes (web, base `/apps`)
 | Route | Feature | Verify |
 |---|---|---|
-| `/apps/` (`src/pages/index.astro`) | Hub: "Apps" heading, tile grid, "Saved for later" | `npm run preview`, open `/apps/`: 3 tiles (Portfolio, GSpace, Markdown Studio) from `config.mock.json` |
+| `/apps/` (`src/pages/index.astro`) | Hub: "Apps" heading, tile grid, "Saved for later" | `npm run preview`, open `/apps/`: 4 tiles (Portfolio, Super Admin, GSpace, InkForge) + search filter from `config.mock.json` |
 | `/apps/privacy`, `/terms`, `/cookies`, `/data-deletion`, `/accessibility`, `/sitemap`, `/faq`, `/about`, `/contact` (`[slug].astro`) | 9 footer pages from `footerPages` + `LegalPage` (`@gokulsaraswat/ui`) | each returns 200 under `npm run preview`; build log lists 10 routes |
 | `/apps/<page>.html` | Same pages by file name (`build.format: 'file'`) | `curl -I localhost:4321/apps/faq.html` returns 200 |
 | `/` -> `/apps/` (302), `/apps` -> `/apps/` (308) | Vercel redirects (`vercel.json`) | Unverified on a real host (no Vercel deploy yet) |
 | `/apps/:path*` -> `/:path*` | Vercel rewrite + `cleanUrls` | Unverified on a real host |
 | `/apps/sw.js` | Served with `Cache-Control: no-cache` (`vercel.json` headers) | Unverified on a real host |
 | `/apps/manifest.webmanifest` | PWA manifest: name, id/lang, theme/background #ffffff, `start_url`/`scope` `/apps/`, standalone, 4 icons incl. maskable | returns 200; Chrome DevTools > Application > Manifest has no errors |
-| `/apps/config.mock.json` | Hub config v1 used when `PUBLIC_HUB_CONFIG_URL` is unset/invalid, and as uncached fallback when the live config fails with nothing cached | returns 200, `{"version":1,"apps":[...3]}` |
+| `/apps/config.mock.json` | Hub config v1 used when `PUBLIC_HUB_CONFIG_URL` is unset/invalid, and as uncached fallback when the live config fails with nothing cached | returns 200, `{"version":1,"apps":[...4]}` |
 
 ## Hub features
 | Feature | Verify |

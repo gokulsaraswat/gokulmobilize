@@ -2,6 +2,12 @@
 
 Master status of all repos: platform/docs/WORKLOG.md (github.com/gokulsaraswat/platform). Update this file after every step. Last updated: 2026-11-25.
 
+## 2026-12-31 five-app perfect-state slice (main)
+- QA x3 (tiles/PWA/sign-in/config/cross-links/embed headers/responsive): mock config now shows all four other apps (Portfolio, Super Admin, GSpace, InkForge); skeleton count matches; tile search filter with honest empty/no-match states; styled 404 page; robots.txt; OG/Twitter meta.
+- Embed/security headers (vercel.json): nosniff, Referrer-Policy, Permissions-Policy, CSP `frame-ancestors *` so the live hub embeds directly in a Muse Space; sw.js no-cache kept.
+- Responsive: search full-width on phones, account panel scrolls within dvh, 40-44px touch targets. Safe-area/dark theme stay queued design decisions (MOB-I-004/005), not half-applied.
+- Env names on Vercel verified: only NODE_AUTH_TOKEN. PUBLIC_SUPABASE_URL/ANON_KEY values are not in code/docs/live bundles (admin keeps them server-side), so they cannot be set without Ft supplying the public values or approving a decrypted read; PUBLIC_HUB_CONFIG_URL waits on admin bucket migration + first publish; PUBLIC_SITE_ORIGIN is native-only per .env.example.
+
 ## 2026-12-31 perfect-state follow-up (main, local commit, parent pushes; nothing installed)
 - Prod verified by parent: main f2312be READY, gokulmobilize.vercel.app/apps/ 200 (MOB-B-008 done).
 - Sign-in island: already hidden gracefully when PUBLIC_SUPABASE_URL/PUBLIC_SUPABASE_ANON_KEY are missing/invalid (`readAuthConfig` -> null, Base renders no header, tests cover it). No change needed; setting both env names on Vercel + redeploy turns it on.
