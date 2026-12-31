@@ -1,5 +1,7 @@
 # WORKLOG: gokulmobilize
 
+## 2027-01-01: human-eye go-through x3 (main, NO deploy)
+- Settings persist BEFORE hub-prefs dispatch: sort/hide-recent/hide-pinned/open-new-tab/filter-chips were applied one change late because TileGrid re-read localStorage. Pin-button focus survives background config refresh (was dropped to body). Voice tap-again stops listening. Crazy party/hold stops when a config refresh replaces tiles (no detached-node party / eaten tap); hold 2.5s / hover 2s unchanged, scroll never triggers. Settings sheet Tab trap only tabbable controls (roving-tabindex radios excluded); notification/share toast timers no longer hide newer messages. Tests 102/102.
 ## 2027-01-01: human-eye go-through x2 (main)
 - Bottom nav works from legal/404 pages (home-anchored Apps/Saved, current pill only on home, Saved toast only on home); 404 GSpace first; settings search token-AND + accent swatch names searchable; sheet close returns focus to opener (bottom nav/gear); back-to-top honours reduce-motion; Transitions Smooth now has CSS.
 - Notifications (default off) requests permission on turn-on, stays off with toast if blocked/unsupported, confirms via SW notification + notificationclick handler (public/notification-click.js via workbox importScripts). Analytics counts tile opens anonymously on-device only (off clears). Voice unsupported answers + listening state.

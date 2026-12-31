@@ -295,12 +295,14 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   search.addEventListener('input', applyOrderAndRecents);
   const voiceBtn = document.querySelector<HTMLButtonElement>('.voice');
   let listening = false;
+  let voiceRec: { stop?: () => void } | null = null;
   voiceBtn?.addEventListener('click', () => {
-    if (listening) return;
+    // Tap again stops listening instead of ignoring the tap.
+    if (listening) { try { voiceRec?.stop?.(); } catch {} listening = false; voiceBtn.setAttribute('aria-pressed', 'false'); voiceBtn.setAttribute('aria-label', 'Voice search'); status.hidden = true; return; }
     const Rec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!Rec) { status.textContent = 'Voice search is not supported in this browser — type to search apps.'; status.hidden = false; search.focus(); return; }
-    const rec = new Rec(); rec.lang = document.documentElement.lang || 'en-IN';
-    const done = () => { listening = false; voiceBtn.setAttribute('aria-pressed', 'false'); voiceBtn.setAttribute('aria-label', 'Voice search'); };
+    const rec = new Rec(); voiceRec = rec; rec.lang = document.documentElement.lang || 'en-IN';
+    const done = () => { listening = false; voiceRec = null; voiceBtn.setAttribute('aria-pressed', 'false'); voiceBtn.setAttribute('aria-label', 'Voice search'); };
     rec.onresult = (e: any) => { search.value = String(e.results?.[0]?.[0]?.transcript ?? '').slice(0, 100); clear.hidden = search.value === ''; applySearch(); applyOrderAndRecents(); search.focus(); };
     rec.onerror = () => { done(); status.textContent = 'Voice search unavailable — type to search apps.'; status.hidden = false; search.focus(); };
     rec.onend = done;
@@ -366,6 +368,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     // Cancel = scroll/OS gesture took over: stop outright, never linger.
     grid.addEventListener('pointercancel', () => { if (holding) stop(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+    // A config refresh replaces every tile: the party/hold must not keep
+    // running on a detached node (or suppress the next real tap).
+    document.addEventListener('hub-tiles-rerender', stop);
     window.addEventListener('scroll', () => { if (active) stop(); }, { passive: true });
     grid.addEventListener('contextmenu', (e) => { if (holding || active?.classList.contains('is-crazy')) e.preventDefault(); });
     // Suppress only the tap that ends the hold; an expired flag must not
@@ -387,6 +392,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     }
   })();
   store.subscribe((config, source) => {
+    document.dispatchEvent(new Event('hub-tiles-rerender'));
     painted = true;
     retry.hidden = true;
     sourceNote.hidden = source !== 'bundled';

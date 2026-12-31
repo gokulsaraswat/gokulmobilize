@@ -155,6 +155,10 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     r.dataset.reduceMotion = prefs.reduceMotion; r.dataset.hideSaved = prefs.hideSaved;
     r.dataset.accent = prefs.accent; r.dataset.contrast = prefs.contrast; r.dataset.glass = prefs.glass; r.dataset.hideInstall = prefs.hideInstall; r.dataset.hideShare = prefs.hideShare;
     r.dataset.layout = prefs.layout; r.dataset.sort = prefs.sort; r.dataset.hideRecent = prefs.hideRecent; r.dataset.hideFavourites = prefs.hideFavourites; r.dataset.haptics = prefs.haptics; r.dataset.hideQuickKeys = prefs.hideQuickKeys; r.dataset.hideDescriptions = prefs.hideDescriptions; r.dataset.openNewTab = prefs.openNewTab; r.dataset.hideBottomNav = prefs.hideBottomNav; r.dataset.hideTileFilters = prefs.hideTileFilters; r.dataset.ambientGlow = prefs.ambientGlow; r.dataset.crazyTiles = prefs.crazyTiles; r.dataset.notifications = prefs.notifications; r.dataset.analytics = prefs.analytics; r.dataset.fontFamily = prefs.fontFamily; r.dataset.transitionStyle = prefs.transitionStyle; r.dataset.errorStyle = prefs.errorStyle; r.dataset.language = prefs.language; document.documentElement.lang = prefs.language === 'auto' ? (navigator.language || 'en').slice(0,2) : prefs.language; document.documentElement.dir = (prefs.language === 'ar' || prefs.language === 'ur') ? 'rtl' : 'ltr'; const ls = document.querySelector<HTMLSelectElement>('#language-select'); if (ls) ls.value = prefs.language;
+    // Persist BEFORE announcing: TileGrid's hub-prefs listener re-reads
+    // localStorage, so dispatch-first applied sort/hide/open-new-tab one
+    // change late (the setting looked broken until the next tap).
+    if (persist) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} }
     document.dispatchEvent(new CustomEvent('hub-prefs', { detail: prefs }));
     const shareBtn = document.querySelector<HTMLElement>('.share-btn'); if (shareBtn) shareBtn.hidden = prefs.hideShare === 'true';
     const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
@@ -163,7 +167,6 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     document.querySelectorAll<HTMLElement>('.chips, .swatches').forEach((group) => {
       group.querySelectorAll<HTMLButtonElement>('button').forEach((b) => { const on = prefs[group.dataset.pref as keyof HubPrefs] === b.dataset.value; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
     });
-    if (persist) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} }
   };
   let prefs = loadPrefs();
   applyPrefs(prefs, false);
@@ -213,7 +216,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     const status = document.querySelector<HTMLElement>('.share-status');
     try {
       if (navigator.share) await navigator.share({ title: document.title, url: location.href });
-      else { await navigator.clipboard.writeText(location.href); if (status) { status.hidden = false; status.textContent = 'Link copied'; setTimeout(() => { status.hidden = true; }, 2000); } }
+      else { await navigator.clipboard.writeText(location.href); if (status) { status.hidden = false; status.textContent = 'Link copied'; const el = status as HTMLElement & { _t?: number }; window.clearTimeout(el._t); el._t = window.setTimeout(() => { status.hidden = true; }, 2000); } }
     } catch {}
   });
   // Settings search: 28 rows is a scroll hunt on a phone; filter by the
@@ -248,7 +251,9 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     if (backdrop.hidden) return;
     if (e.key === 'Escape') closeSheet();
     if (e.key === 'Tab') {
-      const focusable = [...backdrop.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled])')].filter((el) => !el.closest('[hidden]'));
+      // Radio chips use roving tabindex: only tabbable controls belong
+      // in the trap, or Tab wraps onto a -1 chip and escapes the order.
+      const focusable = [...backdrop.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), select:not([disabled])')].filter((el) => !el.closest('[hidden]') && el.tabIndex >= 0);
       if (focusable.length === 0) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
@@ -278,7 +283,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
       // turning it on asks the browser; denied/unsupported stays off.
       if (key === 'notifications' && b.dataset.value === 'true') {
         const toast = document.querySelector<HTMLElement>('.nav-toast');
-        const say = (text: string) => { if (toast) { toast.textContent = text; toast.hidden = false; window.setTimeout(() => { toast.hidden = true; }, 4200); } };
+        const say = (text: string) => { if (toast) { toast.textContent = text; toast.hidden = false; window.clearTimeout((say as any)._t); (say as any)._t = window.setTimeout(() => { toast.hidden = true; }, 4200); } };
         if (!('Notification' in window)) { say('Notifications are not supported in this browser — staying off.'); return; }
         let permission = Notification.permission;
         try { if (permission === 'default') permission = await Notification.requestPermission(); } catch { permission = 'denied'; }

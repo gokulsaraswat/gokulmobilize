@@ -41,11 +41,18 @@ export function renderTiles(
     ? (document.activeElement as HTMLElement).closest<HTMLElement>('li[data-app-id]')
     : null;
   const focusedHref = focusedItem ? (document.activeElement as HTMLAnchorElement).href : null;
+  // The pin button has no href: without this, a background refresh while
+  // the pin was focused dropped keyboard focus to <body>.
+  const focusedPin = focusedItem && (document.activeElement as HTMLElement).classList.contains('pin');
   const focusedId = focusedItem?.dataset.appId;
   const gridFocused = document.activeElement === grid;
   grid.replaceChildren(...items);
   grid.setAttribute('aria-busy', 'false');
-  if (focusedHref) {
+  if (focusedPin) {
+    const pin = [...grid.querySelectorAll<HTMLButtonElement>('button.pin')].find((b) => b.closest('li')?.dataset.appId === focusedId);
+    if (pin) pin.focus({ preventScroll: true });
+    else { grid.tabIndex = -1; grid.focus({ preventScroll: true }); }
+  } else if (focusedHref) {
     // Two tiles can share one href (e.g. both open sign-in): match the
     // app id first so focus does not jump to the first duplicate.
     const links = [...grid.querySelectorAll<HTMLAnchorElement>('a.tile')];

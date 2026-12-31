@@ -135,3 +135,14 @@ test('crazy party: hover click not eaten, scroll stops, pin-corner leave release
   assert.match(grid, /contextmenu.*holding \|\| active\?\.classList\.contains\('is-crazy'\)/);
   assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/);
 });
+
+test('prefs persist before hub-prefs; pin focus survives refresh; voice stops; party stops on rerender', () => {
+  const base = read('../layouts/Base.astro');
+  assert.ok(base.indexOf('Persist BEFORE announcing') < base.indexOf("dispatchEvent(new CustomEvent('hub-prefs'"), 'persist before dispatch');
+  assert.match(base, /el\.tabIndex >= 0/); // sheet trap: tabbable only
+  assert.match(read('../lib/render-tiles.ts'), /focusedPin/);
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /voiceRec\?\.stop/);
+  assert.match(grid, /hub-tiles-rerender', stop/);
+  assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/); // timings unchanged
+});
