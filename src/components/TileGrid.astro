@@ -19,7 +19,11 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     </label>
   </div>
   <p class="status" id="apps-status" role="status" hidden></p>
-  <p class="quick-hint">Press <kbd>1</kbd>–<kbd>9</kbd> to open an app · <kbd>/</kbd> to search</p>
+  <div class="filter-chips" role="group" aria-label="Filter apps">
+    <button type="button" data-filter="all" aria-pressed="true">All</button>
+    <button type="button" data-filter="pinned" aria-pressed="false">★ Pinned</button>
+    <button type="button" data-filter="recent" aria-pressed="false">Recent</button>
+  </div>
   <button type="button" class="retry" hidden>Try again</button>
   <nav class="favourites" aria-label="Pinned apps" hidden>
     <span class="recents-label">★ Pinned</span>
@@ -63,6 +67,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   import { parseRecents, recordRecent, RECENTS_KEY, type RecentEntry } from '../lib/recents';
   import { parseFavourites, pinnedFirst, toggleFavourite, FAVOURITES_KEY } from '../lib/favourites';
   import { isTypingTarget, quickOpenIndex } from '../lib/quick-open';
+  import { matchesTileFilter, type TileFilter } from '../lib/tile-filter';
 
   const grid = document.querySelector<HTMLUListElement>('.grid')!;
   const search = document.querySelector<HTMLInputElement>('.search input')!;
@@ -70,6 +75,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   const sourceNote = document.querySelector<HTMLParagraphElement>('.source-note')!;
   const retry = document.querySelector<HTMLButtonElement>('.retry')!;
   let painted = false;
+  let tileFilter: TileFilter = 'all';
   const echoQuery = () => search.value.trim().replace(/[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
   const applySearch = () => {
     const query = normalizeSearch(search.value);
@@ -79,8 +85,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     const tokens = query.split(' ').filter(Boolean);
     grid.querySelectorAll<HTMLLIElement>(':scope > li').forEach((item) => {
       const text = item.dataset.search ?? '';
-      const match = tokens.length === 0 || tokens.every((token) => text.includes(token)) ||
+      const searchMatch = tokens.length === 0 || tokens.every((token) => text.includes(token)) ||
         text.replace(/ /g, '').includes(query.replace(/ /g, ''));
+      const match = searchMatch && (!painted || matchesTileFilter(tileFilter, item.dataset.appId ?? '', loadFavourites(), loadRecents().map((e) => e.id)));
       if (painted) item.hidden = !match; // pre-paint rows are skeletons, not tiles
       if (match) visible += 1;
     });
@@ -264,6 +271,28 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   });
   search.addEventListener('input', applyOrderAndRecents);
 
+  document.querySelectorAll<HTMLButtonElement>('.filter-chips button').forEach((chipBtn) => {
+    chipBtn.addEventListener('click', () => {
+      tileFilter = chipBtn.dataset.filter as TileFilter;
+      document.querySelectorAll('.filter-chips button').forEach((b) => b.setAttribute('aria-pressed', String(b === chipBtn)));
+      buzz(); applySearch();
+    });
+  });
+  // Typing placeholder cycles app names; calm under reduce-motion/hidden tab.
+  (() => {
+    const words = ['Search apps', 'Try Portfolio…', 'Try GSpace…', 'Try InkForge…', 'Try Super Admin…'];
+    let word = 0; let chars = words[0].length; let deleting = true; let timer = 0;
+    const tick = () => {
+      if (search.value || document.hidden || loadPrefs().reduceMotion === 'true') { search.placeholder = 'Search apps'; timer = window.setTimeout(tick, 2000); return; }
+      const current = words[word % words.length];
+      chars += deleting ? -1 : 1;
+      if (chars <= 0) { deleting = false; word += 1; chars = 0; }
+      else if (chars >= current.length) { deleting = true; chars = current.length; search.placeholder = current; timer = window.setTimeout(tick, 1600); return; }
+      search.placeholder = words[word % words.length].slice(0, chars) || ' ';
+      timer = window.setTimeout(tick, deleting ? 28 : 62);
+    };
+    timer = window.setTimeout(tick, 1800);
+  })();
   store.subscribe((config, source) => {
     painted = true;
     retry.hidden = true;
@@ -328,7 +357,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     flex-wrap: wrap;
     align-items: center;
     gap: 0.75rem 1rem;
-    margin-bottom: 1rem;
+    margin-bottom: .5rem;
   }
   h1 {
     font-size: clamp(1.75rem, 6vw, 2.5rem);
@@ -547,4 +576,21 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   :global(html[data-hide-descriptions='true']) .grid :global(.description) { display: none; }
   @media print { .pin, .favourites, .quick-hint { display: none !important; } }
   @media (forced-colors: active) { .recent-chip, .copy-links { border: 1px solid ButtonText; } .pin[aria-pressed='true'] { outline: 2px solid Highlight; } }
+
+  .filter-chips { display: flex; gap: .375rem; overflow-x: auto; scrollbar-width: none; margin: 0 0 .75rem; padding-block: .125rem; }
+  .filter-chips::-webkit-scrollbar { display: none; }
+  :global(html[data-hide-tile-filters='true']) .filter-chips { display: none; }
+  .filter-chips button { flex: none; min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--muted-foreground); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; transition: transform .18s cubic-bezier(.22,1,.36,1), background-color .18s, color .18s; }
+  .filter-chips button:active { transform: scale(.94); }
+  .filter-chips button[aria-pressed='true'] { background: var(--primary); color: var(--primary-foreground); }
+  @keyframes tile-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }
+  .grid > li[data-app-id] { animation: tile-in .5s cubic-bezier(.22,1,.36,1) both; }
+  .grid > li[data-app-id]:nth-child(2) { animation-delay: .05s; }
+  .grid > li[data-app-id]:nth-child(3) { animation-delay: .1s; }
+  .grid > li[data-app-id]:nth-child(4) { animation-delay: .15s; }
+  .grid > li[data-app-id]:nth-child(n+5) { animation-delay: .2s; }
+  .grid :global(.monogram) { background: linear-gradient(135deg, color-mix(in srgb, var(--tile-accent, var(--primary)) 30%, transparent), color-mix(in srgb, var(--tile-accent, var(--primary)) 10%, transparent)); transition: transform .3s cubic-bezier(.22,1,.36,1); }
+  .grid :global(a.tile:hover .monogram) { transform: translateY(-2px) rotate(-3deg) scale(1.05); }
+  @media (prefers-reduced-motion: reduce) { .grid > li[data-app-id] { animation: none; } }
+  :global(html[data-reduce-motion='true']) .grid > li[data-app-id] { animation: none; }
 </style>

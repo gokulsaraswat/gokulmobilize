@@ -20,6 +20,8 @@ export interface HubPrefs {
   hideQuickKeys: 'true' | 'false';
   hideDescriptions: 'true' | 'false';
   openNewTab: 'true' | 'false';
+  hideBottomNav: 'true' | 'false';
+  hideTileFilters: 'true' | 'false';
 }
 
 export const PREFS_KEY = 'hub-prefs';
@@ -43,6 +45,8 @@ export const DEFAULT_PREFS: HubPrefs = {
   hideQuickKeys: 'false',
   hideDescriptions: 'false',
   openNewTab: 'false',
+  hideBottomNav: 'false',
+  hideTileFilters: 'false',
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -69,6 +73,8 @@ export function parsePrefs(raw: unknown): HubPrefs {
     hideQuickKeys: pick(p.hideQuickKeys, ['true', 'false'], DEFAULT_PREFS.hideQuickKeys),
     hideDescriptions: pick(p.hideDescriptions, ['true', 'false'], DEFAULT_PREFS.hideDescriptions),
     openNewTab: pick(p.openNewTab, ['true', 'false'], DEFAULT_PREFS.openNewTab),
+    hideBottomNav: pick(p.hideBottomNav, ['true', 'false'], DEFAULT_PREFS.hideBottomNav),
+    hideTileFilters: pick(p.hideTileFilters, ['true', 'false'], DEFAULT_PREFS.hideTileFilters),
   };
 }
 
