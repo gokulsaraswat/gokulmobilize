@@ -11,7 +11,7 @@
     "build": "astro build && node scripts/build-sw.mjs",
     "preview": "astro preview",
     "lint": "astro check",
-    "test": "node --test --disable-warning=ExperimentalWarning src/lib/*.test.ts",
+    "test": "node --import ./test-hooks/register.mjs --test --disable-warning=ExperimentalWarning src/lib/*.test.ts",
     "astro": "astro",
     "generate-pwa-assets": "pwa-assets-generator",
     "build:native": "node scripts/build-native.mjs && node scripts/bundle-apps.mjs",
