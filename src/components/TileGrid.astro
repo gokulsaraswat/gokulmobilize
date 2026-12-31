@@ -362,7 +362,10 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     // Only a touch hold cancels on move (scroll intent). Mouse hover used
     // to cancel on ANY move: start was (0,0), so hover 2s never fired.
     grid.addEventListener('pointermove', (e) => { if (holding && active && Math.hypot(e.clientX - startX, e.clientY - startY) > 12) stop(); });
-    for (const ev of ['pointerup', 'pointercancel']) grid.addEventListener(ev, () => { if (holding) release(); });
+    grid.addEventListener('pointerup', () => { if (holding) release(); });
+    // Cancel = scroll/OS gesture took over: stop outright, never linger.
+    grid.addEventListener('pointercancel', () => { if (holding) stop(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
     window.addEventListener('scroll', () => { if (holding) stop(); }, { passive: true });
     grid.addEventListener('contextmenu', (e) => { if (active) e.preventDefault(); });
     // Suppress only the tap that ends the hold; an expired flag must not
@@ -375,7 +378,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       });
       grid.addEventListener('mouseout', (e) => {
         const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile');
-        if (tile && tile === active && !tile.contains(e.relatedTarget as Node)) release();
+        // Pin button sits over the tile corner: moving onto it is still
+        // hovering this tile, not leaving it.
+        if (tile && tile === active && !tile.contains(e.relatedTarget as Node) && !(e.relatedTarget as Element | null)?.closest?.('li')?.contains(tile)) release();
       });
     }
   })();
@@ -673,10 +678,10 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   @media print { .pin, .favourites, .quick-hint { display: none !important; } }
   @media (forced-colors: active) { .recent-chip, .copy-links { border: 1px solid ButtonText; } .pin[aria-pressed='true'] { outline: 2px solid Highlight; } }
 
-  .filter-chips { display: flex; gap: .375rem; overflow-x: auto; scrollbar-width: none; margin: 0 0 .75rem; padding-block: .125rem; }
+  .filter-chips { display: flex; flex-wrap: nowrap; gap: .375rem; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; margin: 0 0 .75rem; padding-block: .125rem; }
   .filter-chips::-webkit-scrollbar { display: none; }
   :global(html[data-hide-tile-filters='true']) .filter-chips { display: none; }
-  .filter-chips button { flex: none; min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--muted-foreground); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; transition: transform .18s cubic-bezier(.22,1,.36,1), background-color .18s, color .18s; }
+  .filter-chips button { flex: none; white-space: nowrap; min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--muted-foreground); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; transition: transform .18s cubic-bezier(.22,1,.36,1), background-color .18s, color .18s; }
   .filter-chips button:active { transform: scale(.94); }
   .filter-chips button[aria-pressed='true'] { background: var(--primary); color: var(--primary-foreground); }
   @keyframes tile-in { from { opacity: 0; transform: translateY(12px) scale(.98); } to { opacity: 1; transform: none; } }

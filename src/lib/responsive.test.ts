@@ -117,3 +117,12 @@ test('empty filter states answer honestly; hiding chips resets filter; saved hon
   assert.match(grid, /hideTileFilters === 'true' && tileFilter !== 'all'/);
   assert.match(read('../components/SavedList.astro'), /opensInNewTab\(prefs, link\.href/);
 });
+
+test('crazy hover survives pin corner; cancel/hidden stop; filter chips one line', () => {
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /closest\?\.\('li'\)\?\.contains\(tile\)/); // pin corner still hovering
+  assert.match(grid, /pointercancel', \(\) => \{ if \(holding\) stop\(\); \}/);
+  assert.match(grid, /visibilitychange.*document\.hidden.*stop/);
+  assert.match(grid, /\.filter-chips \{ display: flex; flex-wrap: nowrap;/);
+  assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/);
+});
