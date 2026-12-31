@@ -65,3 +65,15 @@ test('settings search filters rows; voice result actually filters tiles', () => 
   assert.match(grid, /transcript \?\? ''\)\.slice\(0, 100\); clear\.hidden = search\.value === ''; applySearch\(\); applyOrderAndRecents\(\);/);
   assert.match(grid, /Voice search unavailable/);
 });
+
+test('crazy tiles: hover 2s survives mouse move, hold party lingers, tap-eat expires', () => {
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /arm\(tile, 2000, e\.clientX, e\.clientY, false\)/);
+  assert.match(grid, /arm\(tile, 2500, e\.clientX, e\.clientY, true\)/);
+  assert.match(grid, /if \(holding && active && Math\.hypot/); // move cancels touch hold only
+  assert.match(grid, /suppressUntil = Date\.now\(\) \+ 700/);
+  assert.match(grid, /Date\.now\(\) < suppressUntil/);
+  assert.match(grid, /-webkit-touch-callout: none/);
+  const base = read('../layouts/Base.astro');
+  assert.match(base, /\.sheet-search \{ position: sticky; top: 3\.2rem;/); // search pinned in sheet
+});

@@ -520,7 +520,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   .sheet-close { width: 2.75rem; height: 2.75rem; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 1rem; }
   .sheet-note { margin: 0.25rem 0 0.5rem; color: var(--muted-foreground); font-size: 0.8rem; }
   .sheet .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .sheet-search { display: block; margin: 0 0 .75rem; }
+  .sheet-search { position: sticky; top: 3.2rem; z-index: 1; display: block; margin: 0 -1.25rem .75rem; padding: .5rem 1.25rem; background: color-mix(in srgb, var(--background) 82%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
   .sheet-search-input { width: 100%; min-height: 2.75rem; box-sizing: border-box; border: 0; border-radius: 999px; background: var(--accent); color: var(--foreground); font: inherit; font-size: max(16px, var(--text-sm)); padding: 0 1rem; }
   .sheet-search-input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .sheet-search-empty { color: var(--muted-foreground); text-align: center; padding: 1rem 0; }
@@ -578,7 +578,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   html[data-contrast='high'] { --background: #000000; --foreground: #ffffff; --card: #000000; --card-foreground: #ffffff; --popover: #0a0a0a; --popover-foreground: #ffffff; --muted: #111111; --muted-foreground: #e0e0e0; --accent: #1c1c1c; --accent-foreground: #ffffff; --border: rgb(255 255 255 / 50%); --input: rgb(255 255 255 / 65%); }
   html[data-theme='light'][data-contrast='high'] { --background: #ffffff; --foreground: #000000; --card: #ffffff; --card-foreground: #000000; --popover: #ffffff; --popover-foreground: #000000; --muted: #f0f0f0; --muted-foreground: #222222; --accent: #e8e8e8; --accent-foreground: #000000; --border: rgb(0 0 0 / 45%); --input: rgb(0 0 0 / 60%); }
   html[data-contrast='high'] body { background: var(--background); }
-  html[data-glass='off'] .hub-bar, html[data-glass='off'] .sheet, html[data-glass='off'] .sheet-head { background: var(--background); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  html[data-glass='off'] .hub-bar, html[data-glass='off'] .sheet, html[data-glass='off'] .sheet-head, html[data-glass='off'] .sheet-search { background: var(--background); backdrop-filter: none; -webkit-backdrop-filter: none; }
   @media (forced-colors: active) {
     .hub-bar, .sheet, .sheet-head { background: Canvas; backdrop-filter: none; -webkit-backdrop-filter: none; }
     .brand-mark, .install-wrap, .swatches button span { forced-color-adjust: none; }

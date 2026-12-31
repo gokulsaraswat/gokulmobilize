@@ -305,31 +305,45 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   // mouse hover 2s. Scroll/move/release cancels, so scrolling never triggers
   // it; a completed hold suppresses the tap so the app does not open.
   (() => {
-    let timer = 0; let active: HTMLElement | null = null; let startX = 0; let startY = 0; let suppressClick = false;
-    const stop = () => { window.clearTimeout(timer); active?.classList.remove('is-crazy'); active = null; };
-    const arm = (tile: HTMLElement, ms: number) => {
+    let timer = 0; let linger = 0; let active: HTMLElement | null = null;
+    let startX = 0; let startY = 0; let holding = false; let suppressUntil = 0;
+    const stop = () => { window.clearTimeout(timer); window.clearTimeout(linger); active?.classList.remove('is-crazy'); active = null; holding = false; };
+    // Release/leave after the party started: let the GIF party play out
+    // briefly instead of vanishing the instant the finger lifts.
+    const release = () => {
+      window.clearTimeout(timer);
+      if (!active?.classList.contains('is-crazy')) { active = null; holding = false; return; }
+      const tile = active; holding = false;
+      window.clearTimeout(linger);
+      linger = window.setTimeout(() => { tile.classList.remove('is-crazy'); if (active === tile) active = null; }, 2400);
+    };
+    const arm = (tile: HTMLElement, ms: number, x: number, y: number, hold: boolean) => {
       if (loadPrefs().crazyTiles !== 'true' || loadPrefs().reduceMotion === 'true') return;
-      stop(); active = tile;
-      timer = window.setTimeout(() => { tile.classList.add('is-crazy'); suppressClick = true; buzz(); }, ms);
+      stop(); active = tile; startX = x; startY = y; holding = hold;
+      timer = window.setTimeout(() => { tile.classList.add('is-crazy'); suppressUntil = Date.now() + 700; buzz(); }, ms);
     };
     grid.addEventListener('pointerdown', (e) => {
       const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile'); if (!tile) return;
       if (e.pointerType === 'mouse') return; // mouse uses hover below
-      startX = e.clientX; startY = e.clientY; arm(tile, 2500);
+      arm(tile, 2500, e.clientX, e.clientY, true);
     });
-    grid.addEventListener('pointermove', (e) => { if (active && Math.hypot(e.clientX - startX, e.clientY - startY) > 12) stop(); });
-    for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) grid.addEventListener(ev, stop);
-    window.addEventListener('scroll', stop, { passive: true });
+    // Only a touch hold cancels on move (scroll intent). Mouse hover used
+    // to cancel on ANY move: start was (0,0), so hover 2s never fired.
+    grid.addEventListener('pointermove', (e) => { if (holding && active && Math.hypot(e.clientX - startX, e.clientY - startY) > 12) stop(); });
+    for (const ev of ['pointerup', 'pointercancel']) grid.addEventListener(ev, () => { if (holding) release(); });
+    window.addEventListener('scroll', () => { if (holding) stop(); }, { passive: true });
     grid.addEventListener('contextmenu', (e) => { if (active) e.preventDefault(); });
-    grid.addEventListener('click', (e) => { if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); } }, true);
+    // Suppress only the tap that ends the hold; an expired flag must not
+    // eat the next unrelated tap.
+    grid.addEventListener('click', (e) => { if (Date.now() < suppressUntil) { suppressUntil = 0; e.preventDefault(); e.stopPropagation(); } }, true);
     if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
       grid.addEventListener('mouseover', (e) => {
         const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile');
-        if (tile && tile !== active) arm(tile, 2000);
+        if (tile && tile !== active) arm(tile, 2000, e.clientX, e.clientY, false);
       });
       grid.addEventListener('mouseout', (e) => {
         const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile');
-        if (tile && tile === active && !tile.contains(e.relatedTarget as Node)) stop();
+        if (tile && tile === active && !tile.contains(e.relatedTarget as Node)) release();
       });
     }
   })();
@@ -481,6 +495,10 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
   .grid :global(.tile) {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-user-drag: none;
     display: grid;
     gap: 0.375rem;
     min-height: 9rem;
