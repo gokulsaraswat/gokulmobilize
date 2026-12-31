@@ -30,6 +30,7 @@ const { count, size, warnings } = await generateSW({
       options: { cacheName: 'sign-in-island', expiration: { maxEntries: 4, maxAgeSeconds: 30 * 24 * 60 * 60 } },
     },
   ],
+  importScripts: ['/apps/notification-click.js'],
   skipWaiting: true,
   clientsClaim: true,
 });

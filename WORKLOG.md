@@ -1,5 +1,11 @@
 # WORKLOG: gokulmobilize
 
+## 2027-01-01: human-eye go-through x2 (main)
+- Bottom nav works from legal/404 pages (home-anchored Apps/Saved, current pill only on home, Saved toast only on home); 404 GSpace first; settings search token-AND + accent swatch names searchable; sheet close returns focus to opener (bottom nav/gear); back-to-top honours reduce-motion; Transitions Smooth now has CSS.
+- Notifications (default off) requests permission on turn-on, stays off with toast if blocked/unsupported, confirms via SW notification + notificationclick handler (public/notification-click.js via workbox importScripts). Analytics counts tile opens anonymously on-device only (off clears). Voice unsupported answers + listening state.
+- Pass 2: empty Pinned/Recent filter states answer honestly (was 'No apps match ""'); hiding filter chips resets active filter (no invisible trap); saved links honour Open-apps new-tab setting. Crazy tiles unchanged: hold 2.5s touch / hover 2s mouse, scroll cancels. Nothing removed.
+- Tests 99/99; Astro build not local (no node_modules/NODE_AUTH_TOKEN). Deploy after 05:30 IST cap.
+
 ## 2027-01-01: human-eye share/settings + tile hold + email login (main)
 - FIXED: Share button also opened Display settings (`.gear` selector matched Share first; aria-expanded/focus landed on Share, broken when share hidden) — settings gear now `.settings-gear` everywhere.
 - Crazy tiles: tap suppression now from release, not party start — holding >3.2s used to open the app on release. Hold 2.5s touch / hover 2s mouse, scroll cancels, unchanged otherwise.

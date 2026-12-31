@@ -16,6 +16,7 @@
 
 <script>
   import { listSaved, removeSaved, resolveSavedUrl, type SavedItem } from '../lib/saved-items';
+  import { opensInNewTab, parsePrefs, PREFS_KEY } from '../lib/prefs';
 
   const section = document.querySelector<HTMLElement>('.saved')!;
   const list = section.querySelector<HTMLUListElement>('.list')!;
@@ -28,6 +29,10 @@
     const remove = row.querySelector('button')!;
     row.dataset.url = saved.url;
     link.href = resolveSavedUrl(saved.url);
+    try {
+      const prefs = parsePrefs(JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'));
+      if (opensInNewTab(prefs, link.href, location.origin)) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+    } catch { /* same-tab default */ }
     row.querySelector('.kind')!.textContent = saved.kind === 'course' ? 'Course' : 'Blog';
     row.querySelector('.title')!.textContent = saved.title;
     remove.setAttribute('aria-label', `Remove ${saved.title}`);

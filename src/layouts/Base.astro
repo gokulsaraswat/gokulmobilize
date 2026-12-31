@@ -20,6 +20,7 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
 // (/apps/privacy): canonical must name the clean URL, not the .html one.
 const cleanPath = Astro.url.pathname.replace(/index\.html$/, '').replace(/\.html$/, '');
 const canonical = native || noindex ? null : new URL(cleanPath, Astro.site).href;
+const isHome = cleanPath === `${base}/` || cleanPath === '/' || cleanPath === base;
 const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).href;
 ---
 
@@ -115,8 +116,8 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     </div>
     <main id="main" tabindex="-1"><slot /></main>
     <nav class="bottom-nav" aria-label="Quick navigation">
-      <a href="#apps-heading" class="bottom-nav-item is-current"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Apps</span></a>
-      <a href="#saved-heading" class="bottom-nav-item bottom-nav-saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Saved</span></a>
+      <a href={`${base}/#apps-heading`} class={`bottom-nav-item${isHome ? ' is-current' : ''}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Apps</span></a>
+      <a href={`${base}/#saved-heading`} class="bottom-nav-item bottom-nav-saved"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Saved</span></a>
       <button type="button" class="bottom-nav-item bottom-nav-settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg><span>Settings</span></button>
     </nav>
     <p class="nav-toast" role="status" hidden></p>
@@ -175,14 +176,15 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   const backdrop = document.querySelector<HTMLElement>('.sheet-backdrop')!;
   const gear = document.querySelector<HTMLButtonElement>('.settings-gear');
   const setBackgroundInert = (on: boolean) => { document.querySelectorAll('body > *:not(.sheet-backdrop)').forEach((el) => { (el as HTMLElement).inert = on; }); };
-  const openSheet = () => { backdrop.hidden = false; setBackgroundInert(true); gear?.setAttribute('aria-expanded', 'true'); document.documentElement.style.overflow = 'hidden'; document.querySelector<HTMLButtonElement>('.sheet-close')?.focus(); };
-  const closeSheet = () => { disarmReset(); backdrop.hidden = true; setBackgroundInert(false); gear?.setAttribute('aria-expanded', 'false'); document.documentElement.style.overflow = ''; gear?.focus({ preventScroll: true }); };
+  let sheetOpener: HTMLElement | null = null;
+  const openSheet = (event?: Event) => { sheetOpener = (event?.currentTarget as HTMLElement | undefined) ?? gear; backdrop.hidden = false; setBackgroundInert(true); gear?.setAttribute('aria-expanded', 'true'); document.documentElement.style.overflow = 'hidden'; document.querySelector<HTMLButtonElement>('.sheet-close')?.focus(); };
+  const closeSheet = () => { disarmReset(); backdrop.hidden = true; setBackgroundInert(false); gear?.setAttribute('aria-expanded', 'false'); document.documentElement.style.overflow = ''; (sheetOpener ?? gear)?.focus({ preventScroll: true }); };
   gear?.addEventListener('click', openSheet);
   document.querySelector('.bottom-nav-settings')?.addEventListener('click', openSheet);
   (() => { const btn = document.querySelector<HTMLButtonElement>('.back-top'); if (!btn) return;
     const on = () => { btn.hidden = window.scrollY <= 600; }; on();
     window.addEventListener('scroll', on, { passive: true });
-    btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' })); })();
+    btn.addEventListener('click', () => window.scrollTo({ top: 0, behavior: prefs.reduceMotion === 'true' || window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })); })();
   // Bottom nav: Saved with nothing saved must answer, not dead-tap; the
   // current pill follows the tapped section (Settings opens a sheet, so it
   // never becomes "current").
@@ -194,7 +196,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     if (location.hash === '#saved-heading') { const saved = document.querySelector<HTMLElement>('.bottom-nav-saved'); if (saved) setCurrent(saved); }
     items.forEach((link) => link.addEventListener('click', (event) => {
       const savedSection = document.querySelector<HTMLElement>('.saved');
-      if (link.classList.contains('bottom-nav-saved') && (!savedSection || savedSection.hidden)) {
+      if (link.classList.contains('bottom-nav-saved') && savedSection && savedSection.hidden) {
         event.preventDefault();
         if (toast) {
           toast.textContent = 'Nothing saved yet — save a blog or course from the Portfolio and it lands here.';
@@ -224,8 +226,13 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     input.addEventListener('input', () => {
       const q = fold(input.value.trim());
       let visible = 0;
+      const tokens = q.split(/\s+/).filter(Boolean);
       document.querySelectorAll<HTMLElement>('.sheet .sheet-row').forEach((row) => {
-        const show = !q || fold(row.textContent ?? '').includes(q);
+        // Choice names living only in aria-label/title (accent swatches)
+        // must be searchable too; token-AND so "dark theme" matches.
+        const labels = [...row.querySelectorAll('[aria-label], [title]')].map((el) => `${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('title') ?? ''}`).join(' ');
+        const haystack = fold(`${row.textContent ?? ''} ${labels}`);
+        const show = tokens.length === 0 || tokens.every((token) => haystack.includes(token));
         row.hidden = !show;
         if (show) visible += 1;
       });
@@ -261,11 +268,31 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
       buttons[next].focus();
       buttons[next].click(); // radio pattern: selection follows focus
     });
-    group.addEventListener('click', (e) => {
+    group.addEventListener('click', async (e) => {
       const b = (e.target as Element).closest<HTMLButtonElement>('button[data-value]');
       if (!b) return;
       disarmReset();
-      prefs = parsePrefs({ ...prefs, [group.dataset.pref!]: b.dataset.value! });
+      const key = group.dataset.pref!;
+      if (key === 'analytics' && b.dataset.value === 'false') { try { localStorage.removeItem('hub-open-counts'); } catch {} }
+      // Notifications is a real switch, not stored-only (default off):
+      // turning it on asks the browser; denied/unsupported stays off.
+      if (key === 'notifications' && b.dataset.value === 'true') {
+        const toast = document.querySelector<HTMLElement>('.nav-toast');
+        const say = (text: string) => { if (toast) { toast.textContent = text; toast.hidden = false; window.setTimeout(() => { toast.hidden = true; }, 4200); } };
+        if (!('Notification' in window)) { say('Notifications are not supported in this browser — staying off.'); return; }
+        let permission = Notification.permission;
+        try { if (permission === 'default') permission = await Notification.requestPermission(); } catch { permission = 'denied'; }
+        if (permission !== 'granted') { say('Notifications are blocked for Apps in this browser — staying off. Allow them in site settings, then turn this on.'); return; }
+        prefs = parsePrefs({ ...prefs, notifications: 'true' });
+        applyPrefs(prefs);
+        try {
+          const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : undefined;
+          if (reg) await reg.showNotification('Apps notifications on', { body: 'Only important updates, nothing chatty.', tag: 'hub-notifications-on', data: { url: location.pathname } });
+          else new Notification('Apps notifications on', { body: 'Only important updates, nothing chatty.' });
+        } catch { /* permission granted is the state that matters */ }
+        return;
+      }
+      prefs = parsePrefs({ ...prefs, [key]: b.dataset.value! });
       applyPrefs(prefs);
     });
   });
@@ -575,6 +602,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   html[data-font-family='mono'] body { font-family: ui-monospace, Menlo, monospace; }
   html[data-transition-style='none'] *, html[data-transition-style='none'] *::before, html[data-transition-style='none'] *::after { transition: none !important; animation: none !important; }
   html[data-transition-style='fade'] * { transition-timing-function: ease !important; }
+  html[data-transition-style='smooth'] * { transition-timing-function: cubic-bezier(.4,0,.2,1) !important; }
   html[data-contrast='high'] { --background: #000000; --foreground: #ffffff; --card: #000000; --card-foreground: #ffffff; --popover: #0a0a0a; --popover-foreground: #ffffff; --muted: #111111; --muted-foreground: #e0e0e0; --accent: #1c1c1c; --accent-foreground: #ffffff; --border: rgb(255 255 255 / 50%); --input: rgb(255 255 255 / 65%); }
   html[data-theme='light'][data-contrast='high'] { --background: #ffffff; --foreground: #000000; --card: #ffffff; --card-foreground: #000000; --popover: #ffffff; --popover-foreground: #000000; --muted: #f0f0f0; --muted-foreground: #222222; --accent: #e8e8e8; --accent-foreground: #000000; --border: rgb(0 0 0 / 45%); --input: rgb(0 0 0 / 60%); }
   html[data-contrast='high'] body { background: var(--background); }

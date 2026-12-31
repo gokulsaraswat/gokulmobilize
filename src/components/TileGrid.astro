@@ -96,7 +96,13 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
         grid.childElementCount === 0
           ? 'No apps to show yet.'
           : visible === 0
-            ? `No apps match “\u2068${echoQuery()}\u2069”.`
+            ? query
+              ? `No apps match “\u2068${echoQuery()}\u2069”.`
+              : tileFilter === 'pinned'
+                ? 'No pinned apps yet — tap ☆ on an app.'
+                : tileFilter === 'recent'
+                  ? 'No recent apps yet — open an app and it lands here.'
+                  : 'No apps to show yet.'
             : query
               ? `${visible} app${visible === 1 ? '' : 's'} match${visible === 1 ? 'es' : ''} “\u2068${echoQuery()}\u2069”.`
               : '';
@@ -215,6 +221,16 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     copyBtn.hidden = items.length === 0;
   };
   const noteOpened = (id: string) => {
+    // Analytics (settings, anonymous): per-app open counts on this device
+    // only; off = nothing counted (turning it off clears old counts).
+    try {
+      if (loadPrefs().analytics === 'true') {
+        const raw: unknown = JSON.parse(localStorage.getItem('hub-open-counts') || '{}');
+        const counts = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+        counts[id] = (typeof counts[id] === 'number' ? counts[id] : 0) + 1;
+        localStorage.setItem('hub-open-counts', JSON.stringify(counts));
+      }
+    } catch { /* counting must never block opening an app */ }
     recents = recordRecent(recents, id, Date.now());
     try { localStorage.setItem(RECENTS_KEY, JSON.stringify(recents)); } catch {}
   };
@@ -265,18 +281,31 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     if (!link) return;
     event.preventDefault(); buzz(); noteOpened(visible[index].dataset.appId!); link.click();
   });
-  document.addEventListener('hub-prefs', applyOrderAndRecents);
+  document.addEventListener('hub-prefs', () => {
+    if (loadPrefs().hideTileFilters === 'true' && tileFilter !== 'all') {
+      tileFilter = 'all';
+      document.querySelectorAll('.filter-chips button').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.filter === 'all')));
+      applySearch();
+    }
+    applyOrderAndRecents();
+  });
   window.addEventListener('storage', (e) => {
     if (e.key === RECENTS_KEY || e.key === PREFS_KEY || e.key === FAVOURITES_KEY || e.key === null) { recents = loadRecents(); favourites = loadFavourites(); applyOrderAndRecents(); }
   });
   search.addEventListener('input', applyOrderAndRecents);
-  document.querySelector('.voice')?.addEventListener('click', () => {
+  const voiceBtn = document.querySelector<HTMLButtonElement>('.voice');
+  let listening = false;
+  voiceBtn?.addEventListener('click', () => {
+    if (listening) return;
     const Rec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    if (!Rec) { search.focus(); return; }
+    if (!Rec) { status.textContent = 'Voice search is not supported in this browser — type to search apps.'; status.hidden = false; search.focus(); return; }
     const rec = new Rec(); rec.lang = document.documentElement.lang || 'en-IN';
+    const done = () => { listening = false; voiceBtn.setAttribute('aria-pressed', 'false'); voiceBtn.setAttribute('aria-label', 'Voice search'); };
     rec.onresult = (e: any) => { search.value = String(e.results?.[0]?.[0]?.transcript ?? '').slice(0, 100); clear.hidden = search.value === ''; applySearch(); applyOrderAndRecents(); search.focus(); };
-    rec.onerror = () => { status.textContent = 'Voice search unavailable — type to search apps.'; status.hidden = false; search.focus(); };
-    try { rec.start(); } catch { search.focus(); }
+    rec.onerror = () => { done(); status.textContent = 'Voice search unavailable — type to search apps.'; status.hidden = false; search.focus(); };
+    rec.onend = done;
+    try { listening = true; voiceBtn.setAttribute('aria-pressed', 'true'); voiceBtn.setAttribute('aria-label', 'Listening… say an app name'); status.textContent = 'Listening… say an app name.'; status.hidden = false; rec.start(); }
+    catch { done(); status.textContent = 'Voice search unavailable — type to search apps.'; status.hidden = false; search.focus(); }
   });
 
   document.querySelectorAll<HTMLButtonElement>('.filter-chips button').forEach((chipBtn) => {

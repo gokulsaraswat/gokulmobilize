@@ -89,3 +89,31 @@ test('share button never opens settings; email login offered; GSpace first bundl
   const cfg = JSON.parse(read('../../public/config.mock.json'));
   assert.equal(cfg.apps[0].id, 'gspace');
 });
+
+test('bottom nav works from legal/404 pages, GSpace first on 404, settings search token-AND', () => {
+  const base = read('../layouts/Base.astro');
+  assert.match(base, /bottom-nav-item\$\{isHome/);
+  assert.match(base, /\$\{base\}\/#apps-heading/);
+  assert.match(base, /savedSection && savedSection\.hidden/); // toast only on home
+  assert.match(base, /tokens\.every/); // "dark theme" matches
+  assert.match(base, /aria-label.*title/); // accent swatch names searchable
+  assert.match(base, /Notification\.requestPermission/);
+  assert.match(base, /showNotification\('Apps notifications on'/);
+  assert.match(base, /sheetOpener/); // focus returns to bottom-nav/gear opener
+  assert.match(base, /data-transition-style='smooth'/);
+  const notFound = read('../pages/404.astro');
+  assert.ok(notFound.indexOf('GSpace') < notFound.indexOf('Portfolio'), 'GSpace first on 404');
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /Voice search is not supported/);
+  assert.match(grid, /hub-open-counts/); // analytics actually counts, device-only
+  assert.match(read('../../scripts/build-sw.mjs'), /notification-click\.js/);
+  assert.match(read('../../public/notification-click.js'), /notificationclick/);
+});
+
+test('empty filter states answer honestly; hiding chips resets filter; saved honours new-tab', () => {
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /No pinned apps yet/);
+  assert.match(grid, /No recent apps yet/);
+  assert.match(grid, /hideTileFilters === 'true' && tileFilter !== 'all'/);
+  assert.match(read('../components/SavedList.astro'), /opensInNewTab\(prefs, link\.href/);
+});
