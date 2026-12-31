@@ -433,7 +433,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   }
   .search .clear {
     position: absolute;
-    right: 0.125rem;
+    right: 2.875rem;
     width: 2.75rem;
     height: 2.75rem;
     border: 0;
@@ -442,6 +442,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     color: var(--muted-foreground);
     cursor: pointer;
   }
+  .search:has(.clear:not([hidden])) input { padding-right: 5.5rem; }
   .search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
   .search input:focus-visible {
     outline: 2px solid var(--ring);
@@ -455,7 +456,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     clip-path: inset(50%);
     white-space: nowrap;
   }
-  @media (max-width: 30rem) {
+  @media (max-width: 34rem) {
     .search {
       width: 100%;
     }
@@ -595,7 +596,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   .recents-label { color: var(--muted-foreground); font-size: var(--text-sm); font-weight: 600; }
   .recents-row { display: flex; flex: 1; min-width: 0; gap: 0.375rem; overflow-x: auto; scrollbar-width: none; padding-block: 0.25rem; }
   .recents-row::-webkit-scrollbar { display: none; }
-  .recent-chip { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.875rem 0 0.375rem; border-radius: 999px; background: var(--accent); color: var(--foreground); font-size: var(--text-sm); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .recent-chip { display: inline-flex; flex: none; max-width: calc(100dvw - 7rem); overflow: hidden; text-overflow: ellipsis; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.875rem 0 0.375rem; border-radius: 999px; background: var(--accent); color: var(--foreground); font-size: var(--text-sm); font-weight: 600; text-decoration: none; white-space: nowrap; }
   .recent-mono { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.65rem; background: color-mix(in srgb, var(--primary) 20%, transparent); color: var(--primary); font-weight: 700; }
   .recents-clear { flex: none; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
   /* List layout: one de-boxed row per app, icon-first (settings: App layout). */

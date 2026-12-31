@@ -25,3 +25,32 @@ test('Saved bottom-nav tap answers when nothing is saved', () => {
   assert.match(base, /bottom-nav-saved/);
   assert.match(base, /Nothing saved yet/);
 });
+
+test('account panel aligns to the bar edge, never off the left of the phone', () => {
+  const account = read('../components/auth/account.css');
+  assert.match(account, /\.account-panel \{[^}]*right: -6\.5rem;/);
+  assert.match(account, /data-hide-share='true'\] \.account-panel \{ right: -3\.25rem; \}/);
+  const base = read('../layouts/Base.astro');
+  assert.match(base, /\.gear\[hidden\] \{ display: none; \}/); // hideShare actually hides
+});
+
+test('search clear button does not cover the voice button', () => {
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /\.search \.clear \{[^}]*right: 2\.875rem;/);
+  assert.match(grid, /\.search:has\(\.clear:not\(\[hidden\]\)\) input \{ padding-right: 5\.5rem; \}/);
+});
+
+test('bottom nav reaches tablets; back-to-top sits low on laptop', () => {
+  const base = read('../layouts/Base.astro');
+  assert.match(base, /@media \(max-width: 40rem\), \(max-width: 64rem\) and \(pointer: coarse\) \{\n    \.bottom-nav/);
+  assert.match(base, /\.back-top \{[^}]*bottom: max\(1rem, env\(safe-area-inset-bottom\)\);/);
+  assert.match(base, /body\.install-shown \.update-wrap \{ bottom: calc\(9\.25rem/); // update clears install
+});
+
+test('settings sheet chips one-line scroll, head stays reachable', () => {
+  const base = read('../layouts/Base.astro');
+  assert.match(base, /\.chips \{ display: flex; flex-wrap: nowrap;[^}]*overflow-x: auto;/);
+  assert.match(base, /\.swatches \{ display: flex; flex-wrap: nowrap;[^}]*overflow-x: auto;/);
+  assert.match(base, /\.sheet-head \{ position: sticky;/);
+  assert.match(base, /\.sheet \{ width: min\(28rem, 100%\); max-height: 100%;/);
+});
