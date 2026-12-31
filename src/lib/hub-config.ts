@@ -20,6 +20,7 @@ export function createConfigStore(
   url: string,
   storage: KeyValueStorage = idbStorage,
   fetcher: typeof fetch = fetch,
+  fallbackUrl?: string,
 ): ConfigStore {
   let current: HubConfig | undefined;
   const listeners = new Set<(config: HubConfig) => void>();
@@ -29,16 +30,22 @@ export function createConfigStore(
     listeners.forEach((listener) => listener(config));
   };
 
-  const refresh = async () => {
+  const fetchConfig = async (from: string): Promise<HubConfig | null> => {
     try {
-      const res = await fetcher(url, { cache: 'no-cache' });
-      if (!res.ok) return;
-      const fresh = parseHubConfig(await res.json());
-      if (JSON.stringify(fresh) !== JSON.stringify(current)) emit(fresh);
-      await storage.set(CACHE_KEY, fresh);
+      const res = await fetcher(from, { cache: 'no-cache' });
+      if (!res.ok) return null;
+      return parseHubConfig(await res.json());
     } catch (error) {
-      console.warn('hub config refresh failed', error);
+      console.warn('hub config fetch failed', from, error);
+      return null;
     }
+  };
+
+  const refresh = async () => {
+    const fresh = await fetchConfig(url);
+    if (!fresh) return;
+    if (JSON.stringify(fresh) !== JSON.stringify(current)) emit(fresh);
+    await storage.set(CACHE_KEY, fresh);
   };
 
   const load = async () => {
@@ -49,6 +56,12 @@ export function createConfigStore(
       console.warn('hub config cache unreadable', error);
     }
     await refresh();
+    // Live config unreachable/invalid and nothing cached: show the bundled mock
+    // instead of an empty hub. Not cached, so the next load retries the live URL.
+    if (!current && fallbackUrl && fallbackUrl !== url) {
+      const fallback = await fetchConfig(fallbackUrl);
+      if (fallback && !current) emit(fallback);
+    }
   };
 
   return {

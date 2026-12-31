@@ -35,9 +35,13 @@
     return row;
   };
 
+  let rendered = '';
   async function render() {
     try {
       const items = await listSaved();
+      const signature = JSON.stringify(items);
+      if (signature === rendered) return;
+      rendered = signature;
       list.replaceChildren(...items.map(toRow));
       section.hidden = items.length === 0;
     } catch (error) {

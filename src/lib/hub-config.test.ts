@@ -57,3 +57,25 @@ test('network failure without cache emits nothing and does not throw', async () 
   await store.load();
   assert.equal(seen.length, 0);
 });
+
+test('unreachable live config without cache falls back to the mock, uncached', async () => {
+  const storage = memoryStorage();
+  const seen: string[] = [];
+  const fetcher = (async (url: string) =>
+    url === '/mock.json' ? { ok: true, json: async () => freshConfig } : { ok: false, json: async () => ({}) }) as unknown as typeof fetch;
+  const store = createConfigStore('/config.json', storage, fetcher, '/mock.json');
+  store.subscribe((c) => seen.push(c.apps[0].id));
+  await store.load();
+  assert.deepEqual(seen, ['portfolio']);
+  assert.equal(storage.saved, undefined);
+});
+
+test('cached config is never replaced by the mock fallback', async () => {
+  const seen: string[] = [];
+  const fetcher = (async (url: string) =>
+    url === '/mock.json' ? { ok: true, json: async () => freshConfig } : { ok: false, json: async () => ({}) }) as unknown as typeof fetch;
+  const store = createConfigStore('/config.json', memoryStorage(cachedConfig), fetcher, '/mock.json');
+  store.subscribe((c) => seen.push(c.apps[0].id));
+  await store.load();
+  assert.deepEqual(seen, ['gspace']);
+});

@@ -2,6 +2,15 @@
 
 Master status of all repos: platform/docs/WORKLOG.md (github.com/gokulsaraswat/platform). Update this file after every step. Last updated: 2026-11-25.
 
+## 2026-12-31 perfect-state follow-up (main, local commit, parent pushes; nothing installed)
+- Prod verified by parent: main f2312be READY, gokulmobilize.vercel.app/apps/ 200 (MOB-B-008 done).
+- Sign-in island: already hidden gracefully when PUBLIC_SUPABASE_URL/PUBLIC_SUPABASE_ANON_KEY are missing/invalid (`readAuthConfig` -> null, Base renders no header, tests cover it). No change needed; setting both env names on Vercel + redeploy turns it on.
+- Mock config fallback hardened: PUBLIC_HUB_CONFIG_URL blank/typo/non-https -> bundled mock; live config unreachable/invalid with nothing cached -> mock shown uncached (next load retries live); cached live config never replaced by mock (`src/lib/config-url.ts`, hub-config fallback + tests).
+- PWA: manifest id/lang/dir/theme_color/background_color (#ffffff, matches light `--background`), theme-color + mobile/apple capable meta, SW precaches config.mock.json. Still open: safe-area/viewport-fit (MOB-I-004), dark theme (MOB-I-005), offline `.html` URLs (MOB-B-006).
+- Fixes: MOB-B-005, MOB-B-007, MOB-I-006. Removed unreferenced `.prompts.md`, `.claude-session.template.json`.
+- Tests run locally without install: config-url+account+tile-target 10/10. hub-config/saved-items tests need node_modules (idb-keyval/@gokulsaraswat/config) — CI/Vercel build is the check; build/lint NOT run locally (NODE_AUTH_TOKEN absent).
+- Remaining blockers (env names on Vercel, build-time so redeploy after): PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY (sign-in), PUBLIC_HUB_CONFIG_URL (after admin first publish; needs admin migration 20261031130000), PUBLIC_SITE_ORIGIN (native only). Supabase Auth redirect URL for https://gokulmobilize.vercel.app/apps/**.
+
 ## How to resume (new chat or new person)
 1. Read in order: CLAUDE.md, this file, `.claude-session.json` (`sprint.todo_next`), docs/CONTRACTS.md, docs/ARCHITECTURE.md, docs/RESEARCH-OPTIONS.md (section 6 = every decision and why).
 2. Set up: Node 24, `gh auth refresh -h github.com -s read:packages`, then `NODE_AUTH_TOKEN=$(gh auth token) npm ci`.

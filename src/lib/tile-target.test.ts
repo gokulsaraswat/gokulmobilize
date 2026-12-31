@@ -19,3 +19,9 @@ test('native: bundled stays local, remote goes to the site origin in the browser
 test('native without a site origin hides remote tiles', () => {
   assert.equal(resolveTileLink({ href: '/gym', mode: 'remote' }, { native: true }), null);
 });
+
+test('native: bundled href naming a file or carrying a query is not mangled', () => {
+  assert.equal(resolveTileLink({ href: '/gspace/index.html', mode: 'bundled' }, app)?.href, '/gspace/index.html');
+  assert.equal(resolveTileLink({ href: '/studio?x=1', mode: 'bundled' }, app)?.href, '/studio/index.html?x=1');
+  assert.equal(resolveTileLink({ href: '/gspace/', mode: 'bundled' }, app)?.href, '/gspace/index.html');
+});
