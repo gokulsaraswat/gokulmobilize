@@ -1,5 +1,7 @@
 <section class="saved" aria-labelledby="saved-heading" hidden>
-  <h2 id="saved-heading">Saved for later</h2>
+  <h2 id="saved-heading" tabindex="-1">Saved for later</h2>
+  <p class="saved-error" role="alert" hidden></p>
+  <button type="button" class="saved-retry" hidden>Try again</button>
   <ul class="list"></ul>
   <template id="saved-template">
     <li>
@@ -7,7 +9,7 @@
         <span class="kind"></span>
         <span class="title"></span>
       </a>
-      <button type="button" class="remove">Remove</button>
+      <button type="button" class="remove" aria-label="Remove">✕</button>
     </li>
   </template>
 </section>
@@ -17,45 +19,129 @@
 
   const section = document.querySelector<HTMLElement>('.saved')!;
   const list = section.querySelector<HTMLUListElement>('.list')!;
+  const errorNote = section.querySelector<HTMLParagraphElement>('.saved-error')!;
   const template = section.querySelector<HTMLTemplateElement>('#saved-template')!;
 
   const toRow = (saved: SavedItem) => {
     const row = template.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
     const link = row.querySelector('a')!;
     const remove = row.querySelector('button')!;
+    row.dataset.url = saved.url;
     link.href = resolveSavedUrl(saved.url);
     row.querySelector('.kind')!.textContent = saved.kind === 'course' ? 'Course' : 'Blog';
     row.querySelector('.title')!.textContent = saved.title;
     remove.setAttribute('aria-label', `Remove ${saved.title}`);
     remove.addEventListener('click', async () => {
       remove.disabled = true;
-      try { await removeSaved(saved.url); } catch { /* row re-renders below either way */ }
+      const index = [...list.children].indexOf(row);
+      let removed = false;
+      try {
+        await removeSaved(saved.url);
+        removed = true;
+      } catch { /* reported after render() below */ }
+      if (removed) row.remove();
       await render();
+      if (removed) {
+        const removes = list.querySelectorAll<HTMLElement>('.remove');
+        (removes[Math.min(Math.max(index, 0), removes.length - 1)] ?? document.querySelector<HTMLElement>('#apps-heading'))?.focus();
+      } else {
+        // Report AFTER render(): a successful re-read hid the error note,
+        // so the failure message was erased before anyone could read it.
+        errorNote.textContent = `Could not remove “\u2068${saved.title}\u2069”. Try again.`;
+        errorNote.hidden = false;
+        section.hidden = false;
+        if (remove.isConnected) {
+          // Failed remove + unchanged list: render() is a no-op, so
+          // re-enable this button and keep focus on it.
+          remove.disabled = false;
+          remove.focus();
+        }
+      }
     });
     return row;
   };
 
+  const retry = section.querySelector<HTMLButtonElement>('.saved-retry')!;
+  retry.addEventListener('click', async () => {
+    const wasFocused = document.activeElement === retry;
+    await render();
+    // A successful retry hides the focused button; keep focus in the section.
+    if (wasFocused && retry.hidden) {
+      (list.querySelector<HTMLElement>('.item, .remove') ?? section.querySelector<HTMLElement>('#saved-heading'))?.focus();
+    }
+  });
+
   let rendered = '';
+  let renderSeq = 0;
   async function render() {
+    const seq = ++renderSeq;
     try {
       const items = await listSaved();
+      if (seq !== renderSeq) return; // a newer render already won
       const signature = JSON.stringify(items);
+      retry.hidden = true;
+      errorNote.hidden = true;
+      // A refresh (focus/visibility, another tab) replacing the rows
+      // must not drop keyboard focus to <body> mid-list.
+      const active = document.activeElement as HTMLElement | null;
+      const focusedRow = active && list.contains(active) ? active.closest<HTMLElement>('li[data-url]') : null;
+      const focusedUrl = focusedRow?.dataset.url;
+      const focusedRemove = focusedRow ? active!.classList.contains('remove') : false;
+      // Even when rows are unchanged, an error state may have unhidden
+      // the section: recovering to an empty list must hide it again
+      // instead of leaving a bare heading with no rows.
+      section.hidden = items.length === 0;
       if (signature === rendered) return;
       rendered = signature;
       list.replaceChildren(...items.map(toRow));
-      section.hidden = items.length === 0;
+      if (focusedUrl) {
+        const row = [...list.querySelectorAll<HTMLElement>('li[data-url]')].find((li) => li.dataset.url === focusedUrl);
+        const target = row?.querySelector<HTMLElement>(focusedRemove ? '.remove' : '.item');
+        if (target) target.focus({ preventScroll: true }); // background refresh must not yank scroll
+        else if (document.activeElement === document.body) {
+          // Focused row vanished (removed elsewhere / list emptied):
+          // land on the section heading, or Apps when section hid.
+          (items.length ? section.querySelector<HTMLElement>('#saved-heading') : document.querySelector<HTMLElement>('#apps-heading'))?.focus();
+        }
+      }
     } catch {
-      section.hidden = true;
+      if (seq !== renderSeq) return;
+      // Honest state instead of silently vanishing: keep any rows already
+      // shown, say the list could not be read, offer a retry.
+      errorNote.textContent = 'Saved items could not be read on this device.';
+      errorNote.hidden = false;
+      retry.hidden = false;
+      section.hidden = false;
     }
   }
 
   render();
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && render());
+  window.addEventListener('focus', render);
 </script>
 
 <style>
   .saved {
     margin-top: 2rem;
+  }
+  .saved-error {
+    color: var(--destructive);
+    font-size: var(--text-sm);
+  }
+  .saved-retry {
+    min-height: 2.75rem;
+    padding: 0 1.125rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--foreground);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .saved-retry:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
   h2 {
     font-size: var(--text-xl);
@@ -96,8 +182,9 @@
   }
   .list :global(.remove) {
     min-height: 2.75rem;
-    min-width: 2.75rem;
-    padding: 0 0.75rem;
+    width: 2.75rem;
+    padding: 0;
+    font-size: 0.95rem;
     border: 0;
     border-radius: 999px;
     background: transparent;

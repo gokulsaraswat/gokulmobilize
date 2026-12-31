@@ -9,12 +9,18 @@ import { readAuthConfig } from '../lib/account';
 interface Props {
   title: string;
   description?: string;
+  noindex?: boolean;
 }
 
-const { title, description = 'All of Gokul Saraswat’s apps in one place.' } = Astro.props;
+const { title, description = 'All of Gokul Saraswat’s apps in one place.', noindex = false } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const native = import.meta.env.PUBLIC_HUB_NATIVE === 'true';
 const authConfig = native ? null : readAuthConfig(import.meta.env);
+// Build format is file (privacy.html) but pages are served/linked clean
+// (/apps/privacy): canonical must name the clean URL, not the .html one.
+const cleanPath = Astro.url.pathname.replace(/index\.html$/, '').replace(/\.html$/, '');
+const canonical = native || noindex ? null : new URL(cleanPath, Astro.site).href;
+const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).href;
 ---
 
 <html lang="en">
@@ -27,117 +33,292 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {noindex && <meta name="robots" content="noindex" />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    {ogImage && <meta property="og:image" content={ogImage} />}
+    {ogImage && <meta name="twitter:image" content={ogImage} />}
     <meta name="theme-color" content="#0d1512" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Apps" />
     <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
     <link rel="apple-touch-icon" href={`${base}/apple-touch-icon-180x180.png`} />
     <link rel="manifest" href={`${base}/manifest.webmanifest`} />
-    <script is:inline>try{var p=JSON.parse(localStorage.getItem('hub-prefs')||'{}');var r=document.documentElement;if(p.theme)r.dataset.theme=p.theme;if(p.density)r.dataset.density=p.density;if(p.textSize)r.dataset.textSize=p.textSize;if(p.reduceMotion)r.dataset.reduceMotion='true';if(p.hideSaved)r.dataset.hideSaved='true'}catch(e){}</script>
+    <script is:inline>try{var p=JSON.parse(localStorage.getItem('hub-prefs')||'{}');if(!p||typeof p!=='object'||Array.isArray(p))p={};var r=document.documentElement;var pick=function(v,a,f){return a.indexOf(v)>-1?v:f};var theme=pick(p.theme,['dark','light','system'],'dark');var resolved=theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):theme;r.dataset.theme=resolved;r.dataset.density=pick(p.density,['comfortable','compact'],'comfortable');r.dataset.textSize=pick(p.textSize,['small','medium','large'],'medium');r.dataset.reduceMotion=pick(p.reduceMotion,['true','false'],'false');r.dataset.hideSaved=pick(p.hideSaved,['true','false'],'false');r.dataset.accent=pick(p.accent,['green','teal','amber','violet'],'green');r.dataset.contrast=pick(p.contrast,['normal','high'],'normal');r.dataset.glass=pick(p.glass,['on','off'],'on');r.dataset.hideInstall=pick(p.hideInstall,['true','false'],'false');r.dataset.layout=pick(p.layout,['grid','list'],'grid');r.dataset.sort=pick(p.sort,['default','az','recent'],'default');r.dataset.hideRecent=pick(p.hideRecent,['true','false'],'false');r.dataset.hideFavourites=pick(p.hideFavourites,['true','false'],'false');r.dataset.haptics=pick(p.haptics,['on','off'],'on');r.dataset.hideShare=pick(p.hideShare,['true','false'],'false');r.dataset.hideQuickKeys=pick(p.hideQuickKeys,['true','false'],'false');var m=document.querySelector('meta[name="theme-color"]');if(m)m.content=r.dataset.contrast==='high'?(resolved==='light'?'#ffffff':'#000000'):resolved==='light'?'#f4f8f5':'#0d1512'}catch(e){try{var r=document.documentElement;r.dataset.theme='dark';r.dataset.density='comfortable';r.dataset.textSize='medium';r.dataset.reduceMotion='false';r.dataset.hideSaved='false';r.dataset.accent='green';r.dataset.contrast='normal';r.dataset.glass='on';r.dataset.hideInstall='false';r.dataset.layout='grid';r.dataset.sort='default';r.dataset.hideRecent='false';r.dataset.hideFavourites='false';r.dataset.haptics='on';r.dataset.hideShare='false';r.dataset.hideQuickKeys='false'}catch(_){}}</script>
     <title>{title}</title>
   </head>
   <body>
+    <a class="skip-link" href="#main">Skip to content</a>
     <header class="hub-bar">
+      <a class="brand" href={`${base}/`} aria-label="Gokul’s apps — home">
+        <span class="brand-mark" aria-hidden="true">G</span>
+        <span class="brand-name">Apps</span>
+      </a>
+      <span class="bar-spacer"></span>
       {authConfig ? (
         <AccountMenu client:idle config={authConfig} />
       ) : (
         !native && (
-          <a class="signin-link" href="https://admin-eta-six-83.vercel.app/login">
+          <a class="signin-link" href="https://admin-eta-six-83.vercel.app/login" title="Sign in via Super Admin, the one admin for all apps">
             Sign in
           </a>
         )
       )}
-      <button type="button" class="gear" aria-label="Display settings" aria-haspopup="dialog">
+      <button type="button" class="gear share-btn" aria-label="Share this page" title="Share / copy link">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+        <span class="share-status" role="status" hidden></span>
+      </button>
+      <button type="button" class="gear" aria-label="Display settings" aria-haspopup="dialog" aria-expanded="false" aria-controls="display-settings">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
       </button>
     </header>
     <div class="sheet-backdrop" hidden>
-      <div class="sheet" role="dialog" aria-modal="true" aria-label="Display settings">
-        <div class="sheet-head"><h2>Display settings</h2><button type="button" class="sheet-close" aria-label="Close settings">✕</button></div>
+      <div class="sheet" id="display-settings" role="dialog" aria-modal="true" aria-labelledby="display-settings-title">
+        <div class="sheet-head"><h2 id="display-settings-title">Display settings</h2><button type="button" class="sheet-close" aria-label="Close settings">✕</button></div>
         <p class="sheet-note">Saved on this device only.</p>
-        <div class="sheet-row"><span>Theme</span><span class="chips" data-pref="theme"><button type="button" data-value="dark">Dark</button><button type="button" data-value="light">Light</button></span></div>
-        <div class="sheet-row"><span>Tile density</span><span class="chips" data-pref="density"><button type="button" data-value="comfortable">Comfy</button><button type="button" data-value="compact">Compact</button></span></div>
-        <div class="sheet-row"><span>Text size</span><span class="chips" data-pref="textSize"><button type="button" data-value="small">S</button><button type="button" data-value="medium">M</button><button type="button" data-value="large">L</button></span></div>
-        <div class="sheet-row"><span>Reduce motion</span><span class="chips" data-pref="reduceMotion"><button type="button" data-value="true">On</button><button type="button" data-value="false">Off</button></span></div>
-        <div class="sheet-row"><span>Saved list</span><span class="chips" data-pref="hideSaved"><button type="button" data-value="false">Shown</button><button type="button" data-value="true">Hidden</button></span></div>
+        <div class="sheet-row"><span id="pref-theme">Theme</span><span class="chips" role="radiogroup" aria-labelledby="pref-theme" data-pref="theme"><button type="button" role="radio" aria-checked="false" data-value="system">System</button><button type="button" role="radio" aria-checked="false" data-value="dark">Dark</button><button type="button" role="radio" aria-checked="false" data-value="light">Light</button></span></div>
+        <div class="sheet-row"><span id="pref-tile-density">Tile density</span><span class="chips" role="radiogroup" aria-labelledby="pref-tile-density" data-pref="density"><button type="button" role="radio" aria-checked="false" data-value="comfortable">Comfy</button><button type="button" role="radio" aria-checked="false" data-value="compact">Compact</button></span></div>
+        <div class="sheet-row"><span id="pref-text-size">Text size</span><span class="chips" role="radiogroup" aria-labelledby="pref-text-size" data-pref="textSize"><button type="button" role="radio" aria-checked="false" data-value="small" aria-label="Small text">S</button><button type="button" role="radio" aria-checked="false" data-value="medium" aria-label="Medium text">M</button><button type="button" role="radio" aria-checked="false" data-value="large" aria-label="Large text">L</button></span></div>
+        <div class="sheet-row"><span id="pref-reduce-motion">Reduce motion</span><span class="chips" role="radiogroup" aria-labelledby="pref-reduce-motion" data-pref="reduceMotion"><button type="button" role="radio" aria-checked="false" data-value="true">On</button><button type="button" role="radio" aria-checked="false" data-value="false">Off</button></span></div>
+        <div class="sheet-row"><span id="pref-saved-list">Saved list</span><span class="chips" role="radiogroup" aria-labelledby="pref-saved-list" data-pref="hideSaved"><button type="button" role="radio" aria-checked="false" data-value="false">Shown</button><button type="button" role="radio" aria-checked="false" data-value="true">Hidden</button></span></div>
+        <div class="sheet-row"><span id="pref-accent">Accent</span><span class="swatches" role="radiogroup" aria-labelledby="pref-accent" data-pref="accent"><button type="button" role="radio" aria-checked="false" data-value="green" aria-label="Soft green" title="Soft green"><span style="background:#88d6af"></span></button><button type="button" role="radio" aria-checked="false" data-value="teal" aria-label="Teal" title="Teal"><span style="background:#7fd8c8"></span></button><button type="button" role="radio" aria-checked="false" data-value="amber" aria-label="Amber" title="Amber"><span style="background:#e8c476"></span></button><button type="button" role="radio" aria-checked="false" data-value="violet" aria-label="Violet" title="Violet"><span style="background:#c4aef2"></span></button></span></div>
+        <div class="sheet-row"><span id="pref-contrast">Contrast</span><span class="chips" role="radiogroup" aria-labelledby="pref-contrast" data-pref="contrast"><button type="button" role="radio" aria-checked="false" data-value="normal">Normal</button><button type="button" role="radio" aria-checked="false" data-value="high">High</button></span></div>
+        <div class="sheet-row"><span id="pref-glass-bar">Glass bar</span><span class="chips" role="radiogroup" aria-labelledby="pref-glass-bar" data-pref="glass"><button type="button" role="radio" aria-checked="false" data-value="on">On</button><button type="button" role="radio" aria-checked="false" data-value="off">Off</button></span></div>
+        <div class="sheet-row"><span id="pref-install-button">Install button</span><span class="chips" role="radiogroup" aria-labelledby="pref-install-button" data-pref="hideInstall"><button type="button" role="radio" aria-checked="false" data-value="false">Shown</button><button type="button" role="radio" aria-checked="false" data-value="true">Hidden</button></span></div>
+        <div class="sheet-row"><span id="pref-share-button">Share button</span><span class="chips" role="radiogroup" aria-labelledby="pref-share-button" data-pref="hideShare"><button type="button" role="radio" aria-checked="false" data-value="false">Shown</button><button type="button" role="radio" aria-checked="false" data-value="true">Hidden</button></span></div>
+        <div class="sheet-row"><span id="pref-layout">App layout</span><span class="chips" role="radiogroup" aria-labelledby="pref-layout" data-pref="layout"><button type="button" role="radio" aria-checked="false" data-value="grid">Grid</button><button type="button" role="radio" aria-checked="false" data-value="list">List</button></span></div>
+        <div class="sheet-row"><span id="pref-sort">App order</span><span class="chips" role="radiogroup" aria-labelledby="pref-sort" data-pref="sort"><button type="button" role="radio" aria-checked="false" data-value="default">Default</button><button type="button" role="radio" aria-checked="false" data-value="az">A–Z</button><button type="button" role="radio" aria-checked="false" data-value="recent">Recent first</button></span></div>
+        <div class="sheet-row"><span id="pref-recent">Recent apps</span><span class="chips" role="radiogroup" aria-labelledby="pref-recent" data-pref="hideRecent"><button type="button" role="radio" aria-checked="false" data-value="false">Shown</button><button type="button" role="radio" aria-checked="false" data-value="true">Hidden</button></span></div>
+        <div class="sheet-row"><span id="pref-favourites">Pinned apps</span><span class="chips" role="radiogroup" aria-labelledby="pref-favourites" data-pref="hideFavourites"><button type="button" role="radio" aria-checked="false" data-value="false">Shown</button><button type="button" role="radio" aria-checked="false" data-value="true">Hidden</button></span></div>
+        <div class="sheet-row"><span id="pref-haptics">Tap vibration</span><span class="chips" role="radiogroup" aria-labelledby="pref-haptics" data-pref="haptics"><button type="button" role="radio" aria-checked="false" data-value="on">On</button><button type="button" role="radio" aria-checked="false" data-value="off">Off</button></span></div>
+        <div class="sheet-row"><span id="pref-quick-keys">Number keys 1–9 open apps</span><span class="chips" role="radiogroup" aria-labelledby="pref-quick-keys" data-pref="hideQuickKeys"><button type="button" role="radio" aria-checked="false" data-value="false">On</button><button type="button" role="radio" aria-checked="false" data-value="true">Off</button></span></div>
         <div class="sheet-row"><span>Reset</span><button type="button" class="sheet-reset">Defaults</button></div>
       </div>
     </div>
-    <main><slot /></main>
-    <button type="button" class="install" hidden>Install Apps</button>
-    <p class="install-hint" role="status" hidden>To install: tap Share, then “Add to Home Screen”.</p>
+    <main id="main" tabindex="-1"><slot /></main>
+    <div class="install-wrap" hidden>
+      <button type="button" class="install" aria-expanded="false" aria-controls="install-hint">Install Apps</button>
+      <button type="button" class="install-dismiss" aria-label="Hide install button">✕</button>
+    </div>
+    <p class="install-hint" id="install-hint" role="status" hidden>To install: tap Share, then “Add to Home Screen”.</p>
+    <div class="update-wrap" role="status" hidden>
+      <span>Update ready</span>
+      <button type="button" class="update-reload">Reload</button>
+      <button type="button" class="update-dismiss" aria-label="Dismiss update">✕</button>
+    </div>
     <Footer siteName="Gokul’s apps" basePath={base} linkComponent={native ? FileLink : undefined} />
   </body>
 </html>
 
 <script>
-  const PREFS_KEY = 'hub-prefs';
-  const DEFAULTS: Record<string, string> = { theme: 'dark', density: 'comfortable', textSize: 'medium', reduceMotion: 'false', hideSaved: 'false' };
-  const loadPrefs = () => { try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') }; } catch { return { ...DEFAULTS }; } };
-  const applyPrefs = (prefs: Record<string, string>) => {
+  import { DEFAULT_PREFS, PREFS_KEY, parsePrefs, resolveTheme, themeColor, type HubPrefs } from '../lib/prefs';
+
+  const loadPrefs = (): HubPrefs => { try { return parsePrefs(JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch { return { ...DEFAULT_PREFS }; } };
+  const systemDark = () => window.matchMedia('(prefers-color-scheme: dark)').matches;
+  let installAvailable = false;
+  const installWrap = document.querySelector<HTMLElement>('.install-wrap');
+  function syncInstall() {
+    const show = installAvailable && prefs.hideInstall !== 'true';
+    if (installWrap) installWrap.hidden = !show;
+    document.body.classList.toggle('install-shown', show);
+    if (!show) { const hint = document.querySelector<HTMLElement>('.install-hint'); if (hint) hint.hidden = true; document.querySelector('.install')?.setAttribute('aria-expanded', 'false'); }
+  }
+  const applyPrefs = (prefs: HubPrefs, persist = true) => {
     const r = document.documentElement;
-    r.dataset.theme = prefs.theme; r.dataset.density = prefs.density; r.dataset.textSize = prefs.textSize;
+    r.dataset.theme = resolveTheme(prefs, systemDark()); r.dataset.density = prefs.density; r.dataset.textSize = prefs.textSize;
     r.dataset.reduceMotion = prefs.reduceMotion; r.dataset.hideSaved = prefs.hideSaved;
-    document.querySelectorAll<HTMLElement>('.chips').forEach((group) => {
-      group.querySelectorAll<HTMLButtonElement>('button').forEach((b) => b.setAttribute('aria-pressed', String(prefs[group.dataset.pref!] === b.dataset.value)));
+    r.dataset.accent = prefs.accent; r.dataset.contrast = prefs.contrast; r.dataset.glass = prefs.glass; r.dataset.hideInstall = prefs.hideInstall; r.dataset.hideShare = prefs.hideShare;
+    r.dataset.layout = prefs.layout; r.dataset.sort = prefs.sort; r.dataset.hideRecent = prefs.hideRecent; r.dataset.hideFavourites = prefs.hideFavourites; r.dataset.haptics = prefs.haptics; r.dataset.hideQuickKeys = prefs.hideQuickKeys;
+    document.dispatchEvent(new CustomEvent('hub-prefs', { detail: prefs }));
+    const shareBtn = document.querySelector<HTMLElement>('.share-btn'); if (shareBtn) shareBtn.hidden = prefs.hideShare === 'true';
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta) meta.content = themeColor(prefs, systemDark());
+    syncInstall();
+    document.querySelectorAll<HTMLElement>('.chips, .swatches').forEach((group) => {
+      group.querySelectorAll<HTMLButtonElement>('button').forEach((b) => { const on = prefs[group.dataset.pref as keyof HubPrefs] === b.dataset.value; b.setAttribute('aria-checked', String(on)); b.tabIndex = on ? 0 : -1; });
     });
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {}
+    if (persist) { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch {} }
   };
   let prefs = loadPrefs();
-  applyPrefs(prefs);
+  applyPrefs(prefs, false);
+  // Other tabs and OS scheme flips (System theme) apply live, no reload.
+  window.addEventListener('storage', (e) => { if (e.key === PREFS_KEY || e.key === null) { prefs = loadPrefs(); applyPrefs(prefs, false); } });
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (prefs.theme === 'system') applyPrefs(prefs, false); });
+  const resetButton = document.querySelector<HTMLButtonElement>('.sheet-reset');
+  let resetArmTimer: number | undefined;
+  const disarmReset = () => { window.clearTimeout(resetArmTimer); if (resetButton) { resetButton.textContent = 'Defaults'; delete resetButton.dataset.confirming; } };
   const backdrop = document.querySelector<HTMLElement>('.sheet-backdrop')!;
-  const openSheet = () => { backdrop.hidden = false; document.querySelector<HTMLButtonElement>('.sheet-close')?.focus(); };
-  const closeSheet = () => { backdrop.hidden = true; document.querySelector<HTMLButtonElement>('.gear')?.focus(); };
+  const gear = document.querySelector<HTMLButtonElement>('.gear');
+  const setBackgroundInert = (on: boolean) => { document.querySelectorAll('body > *:not(.sheet-backdrop)').forEach((el) => { (el as HTMLElement).inert = on; }); };
+  const openSheet = () => { backdrop.hidden = false; setBackgroundInert(true); gear?.setAttribute('aria-expanded', 'true'); document.documentElement.style.overflow = 'hidden'; document.querySelector<HTMLButtonElement>('.sheet-close')?.focus(); };
+  const closeSheet = () => { disarmReset(); backdrop.hidden = true; setBackgroundInert(false); gear?.setAttribute('aria-expanded', 'false'); document.documentElement.style.overflow = ''; gear?.focus({ preventScroll: true }); };
   document.querySelector('.gear')?.addEventListener('click', openSheet);
+  document.querySelector('.share-btn')?.addEventListener('click', async () => {
+    const status = document.querySelector<HTMLElement>('.share-status');
+    try {
+      if (navigator.share) await navigator.share({ title: document.title, url: location.href });
+      else { await navigator.clipboard.writeText(location.href); if (status) { status.hidden = false; status.textContent = 'Link copied'; setTimeout(() => { status.hidden = true; }, 2000); } }
+    } catch {}
+  });
   document.querySelector('.sheet-close')?.addEventListener('click', closeSheet);
   backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closeSheet(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !backdrop.hidden) closeSheet(); });
-  document.querySelectorAll<HTMLElement>('.chips').forEach((group) => {
+  document.addEventListener('keydown', (e) => {
+    if (backdrop.hidden) return;
+    if (e.key === 'Escape') closeSheet();
+    if (e.key === 'Tab') {
+      const focusable = [...backdrop.querySelectorAll<HTMLElement>('button:not([disabled])')];
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && (document.activeElement === first || !backdrop.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !backdrop.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+    }
+  });
+  document.querySelectorAll<HTMLElement>('.chips, .swatches').forEach((group) => {
+    group.addEventListener('keydown', (e) => {
+      if (!['ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+      const buttons = [...group.querySelectorAll<HTMLButtonElement>('button[data-value]')];
+      const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
+      if (at === -1) return;
+      e.preventDefault();
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1
+        : (at + (e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length;
+      buttons[next].focus();
+      buttons[next].click(); // radio pattern: selection follows focus
+    });
     group.addEventListener('click', (e) => {
       const b = (e.target as Element).closest<HTMLButtonElement>('button[data-value]');
       if (!b) return;
-      prefs = { ...prefs, [group.dataset.pref!]: b.dataset.value! };
+      disarmReset();
+      prefs = parsePrefs({ ...prefs, [group.dataset.pref!]: b.dataset.value! });
       applyPrefs(prefs);
     });
   });
-  document.querySelector('.sheet-reset')?.addEventListener('click', () => { prefs = { ...DEFAULTS }; applyPrefs(prefs); });
+  resetButton?.addEventListener('click', () => {
+    // One stray tap wiped every display pref: first tap arms, second resets.
+    if (!resetButton.dataset.confirming) {
+      resetButton.dataset.confirming = 'true'; resetButton.textContent = 'Tap again to reset';
+      // An armed reset left open must not fire on a stray tap minutes later.
+      window.clearTimeout(resetArmTimer); resetArmTimer = window.setTimeout(disarmReset, 5000);
+      return;
+    }
+    disarmReset();
+    prefs = { ...DEFAULT_PREFS }; applyPrefs(prefs);
+  });
+  const isIos = (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) &&
+    // Chrome/Firefox/Edge/Opera on iOS have no Share -> Add to Home
+    // Screen; the Safari hint would send those users hunting for it.
+    !/crios|fxios|edgios|opios|gsa\//i.test(navigator.userAgent);
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+  const embedded = window.self !== window.top;
   let installPrompt: any;
   const installButton = document.querySelector<HTMLButtonElement>('.install');
   window.addEventListener('beforeinstallprompt', (event) => {
+    // Check embed/standalone BEFORE preventDefault: suppressing the
+    // event inside a Space iframe killed installability for the top page.
+    if (window.self !== window.top) return; // embedded in a Space: install belongs to the top page
+    if (standalone) return;
+    // User hid our button: don't suppress the browser's own install UI
+    // too — but keep the event, so unhiding in settings later this
+    // session restores a working button instead of a dead setting.
+    if (prefs.hideInstall === 'true') { installPrompt = event; installAvailable = true; syncInstall(); return; }
     event.preventDefault();
     installPrompt = event;
-    if (installButton) installButton.hidden = false;
+    installAvailable = true;
+    syncInstall();
   });
   const installHint = document.querySelector<HTMLElement>('.install-hint');
-  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  const standalone = window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true;
-  if (isIos && !standalone && installButton) installButton.hidden = false;
+  if (isIos && !standalone && !embedded) { installAvailable = true; syncInstall(); }
   installButton?.addEventListener('click', async () => {
     if (!installPrompt) {
-      if (installHint) installHint.hidden = !installHint.hidden;
+      if (installHint) {
+        installHint.hidden = !installHint.hidden;
+        installButton?.setAttribute('aria-expanded', String(!installHint.hidden));
+      }
       return;
     }
-    try {
-      await installPrompt.prompt();
-      await installPrompt.userChoice;
-    } catch {}
+    // Consume first: a double-tap must not prompt() the same event twice.
+    const promptEvent = installPrompt;
     installPrompt = undefined;
-    installButton.hidden = true;
+    installAvailable = false;
+    syncInstall();
+    gear?.focus();
+    try {
+      await promptEvent.prompt();
+      await promptEvent.userChoice;
+    } catch {}
+  });
+  document.querySelector('.install-dismiss')?.addEventListener('click', () => {
+    prefs = { ...prefs, hideInstall: 'true' };
+    applyPrefs(prefs);
+    gear?.focus();
   });
   window.addEventListener('appinstalled', () => {
-    if (installButton) installButton.hidden = true;
+    const focusInside = installWrap?.contains(document.activeElement);
+    installAvailable = false;
+    syncInstall();
+    // The pill unmounts under focus: land on the gear, not <body>.
+    if (focusInside) gear?.focus();
   });
+  if (import.meta.env.PUBLIC_HUB_NATIVE === 'true') {
+    document.addEventListener('click', async (event) => {
+      const link = (event.target as Element).closest<HTMLAnchorElement>('a[href^="https://"]');
+      if (!link || link.dataset.openInBrowser !== undefined || event.defaultPrevented || link.hasAttribute('download') ||
+          event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      // Double-tap on a saved/footer link opened the in-app browser twice.
+      if (link.dataset.opening) return;
+      link.dataset.opening = 'true';
+      event.preventDefault();
+      try {
+        const { Browser } = await import('@capacitor/browser');
+        await Browser.open({ url: link.href });
+      } catch {
+        window.location.href = link.href;
+      } finally {
+        delete link.dataset.opening;
+      }
+    });
+  }
   if (import.meta.env.PROD && import.meta.env.PUBLIC_HUB_NATIVE !== 'true' && 'serviceWorker' in navigator) {
     const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-    navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` }).catch(() => {});
+    navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` }).then((reg) => {
+      // A new shell downloaded while the hub is open: offer a reload
+      // instead of silently serving the old shell until every tab closes.
+      const wrap = document.querySelector<HTMLElement>('.update-wrap');
+      const offer = () => { if (wrap && navigator.serviceWorker.controller) wrap.hidden = false; };
+      if (reg.waiting) offer();
+      reg.addEventListener('updatefound', () => {
+        const worker = reg.installing;
+        worker?.addEventListener('statechange', () => { if (worker.state === 'installed') offer(); });
+      });
+      document.querySelector('.update-reload')?.addEventListener('click', () => {
+        (reg.waiting ?? reg.installing)?.postMessage({ type: 'SKIP_WAITING' });
+        window.location.reload();
+      });
+      document.querySelector('.update-dismiss')?.addEventListener('click', () => {
+        if (wrap) wrap.hidden = true;
+        document.querySelector<HTMLButtonElement>('.gear')?.focus({ preventScroll: true });
+      });
+    }).catch(() => {});
   }
 </script>
 
 <style is:global>
   @view-transition {
     navigation: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    @view-transition { navigation: none; }
+  }
+  html[data-reduce-motion='true'] { view-transition-name: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    html[data-reduce-motion='true']::view-transition-group(*),
+    html[data-reduce-motion='true']::view-transition-old(*),
+    html[data-reduce-motion='true']::view-transition-new(*) { animation: none !important; }
   }
   :root {
     color-scheme: dark;
@@ -191,28 +372,47 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
     gap: 0.5rem;
     align-items: center;
   }
-  .install {
+  .install-wrap {
     position: fixed;
     right: max(1rem, env(safe-area-inset-right));
     bottom: max(1rem, env(safe-area-inset-bottom));
     z-index: 50;
-    min-height: 2.75rem;
-    padding: 0 1.25rem;
-    border: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
     border-radius: 999px;
     background: var(--primary);
     color: var(--primary-foreground);
-    font: inherit;
-    font-weight: 600;
     box-shadow: var(--shadow-lg);
+  }
+  .install-wrap[hidden] { display: none; }
+  .install, .install-dismiss {
+    min-height: 2.75rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
     cursor: pointer;
   }
+  .install { padding: 0 1rem; font-weight: 600; }
+  .install-dismiss { width: 2.75rem; padding: 0; }
+  .install:focus-visible, .install-dismiss:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   main {
     max-width: 64rem;
     margin-inline: auto;
     padding: 1.5rem max(1rem, env(safe-area-inset-right)) max(3rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   }
-  body { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+  body.install-shown { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+  .update-wrap { position: fixed; left: max(1rem, env(safe-area-inset-left)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 55; display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.25rem 0.25rem 1rem; border: 1px solid var(--border); border-radius: 999px; background: color-mix(in srgb, var(--popover) 86%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); color: var(--popover-foreground); font-size: var(--text-sm); font-weight: 600; box-shadow: var(--shadow-lg); }
+  .update-wrap[hidden] { display: none; }
+  .update-reload, .update-dismiss { min-height: 2.75rem; border: 0; border-radius: 999px; font: inherit; cursor: pointer; }
+  .update-reload { padding: 0 1rem; background: var(--primary); color: var(--primary-foreground); font-weight: 700; }
+  .update-dismiss { width: 2.75rem; padding: 0; background: transparent; color: inherit; }
+  .update-reload:focus-visible, .update-dismiss:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  html[data-glass='off'] .update-wrap { background: var(--popover); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  @media print { .update-wrap { display: none !important; } }
 </style>
 
 <style is:global>
@@ -231,17 +431,17 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
     animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important;
   }
   html[data-hide-saved='true'] .saved { display: none !important; }
-  .signin-link { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--foreground); font-size: var(--text-sm); font-weight: 600; text-decoration: none; }
+  .signin-link { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1.125rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--foreground); font-size: var(--text-sm); font-weight: 600; text-decoration: none; }
   .signin-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-  .install-hint { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.5rem); z-index: 50; max-width: min(20rem, calc(100vw - 2rem)); margin: 0; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--popover); color: var(--popover-foreground); font-size: var(--text-sm); box-shadow: var(--shadow-lg); }
-  .gear { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--foreground); cursor: pointer; }
+  .install-hint { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.5rem); z-index: 50; max-width: min(20rem, calc(100dvw - 1rem - max(1rem, env(safe-area-inset-right)))); margin: 0; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--popover); color: var(--popover-foreground); font-size: var(--text-sm); box-shadow: var(--shadow-lg); }
+  .gear { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--foreground); cursor: pointer; }
   .gear:focus-visible, .sheet button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
   .sheet-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; padding: 1rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: rgb(0 0 0 / 45%); }
   .sheet-backdrop[hidden] { display: none; }
-  .sheet { width: min(28rem, 100%); max-height: calc(100dvh - 2rem); overflow-y: auto; border: 1px solid var(--border); border-radius: 1.25rem; padding: 1.25rem; color: var(--foreground);
+  .sheet { width: min(28rem, 100%); max-height: calc(100dvh - 1rem - max(1rem, env(safe-area-inset-bottom))); overflow-y: auto; border: 1px solid var(--border); border-radius: 1.25rem; padding: 1.25rem; color: var(--foreground);
     background: color-mix(in srgb, var(--background) 82%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
   @media (min-width: 40rem) { .sheet-backdrop { align-items: center; } }
-  @media (prefers-reduced-transparency: reduce) { .sheet { background: var(--background); backdrop-filter: none; -webkit-backdrop-filter: none; } }
+  @media (prefers-reduced-transparency: reduce) { .sheet, .hub-bar { background: var(--background); backdrop-filter: none; -webkit-backdrop-filter: none; } }
   .sheet-head { display: flex; align-items: center; justify-content: space-between; }
   .sheet-head h2 { margin: 0; font-size: 1rem; }
   .sheet-close { width: 2.75rem; height: 2.75rem; border: 0; background: transparent; color: inherit; cursor: pointer; font-size: 1rem; }
@@ -249,7 +449,49 @@ const authConfig = native ? null : readAuthConfig(import.meta.env);
   .sheet-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--border); font-size: 0.9rem; font-weight: 500; }
   .sheet-row:last-child { border-bottom: 0; }
   .chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.375rem; }
-  .chips button, .sheet-reset { min-height: 2.75rem; padding: 0.375rem 0.75rem; border: 1px solid var(--border); border-radius: 999px; background: var(--card); color: var(--card-foreground); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
-  .chips button[aria-pressed='true'] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+  .chips button, .sheet-reset { min-height: 2.75rem; padding: 0.375rem 0.75rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--foreground); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+  .skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 70; padding: 0.625rem 1rem; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-weight: 600; text-decoration: none; transition: top 0.15s ease; }
+  .skip-link:focus-visible { top: max(0.75rem, env(safe-area-inset-top)); outline: 2px solid var(--ring); outline-offset: 2px; }
+  main:focus { outline: none; }
+  .chips button[aria-checked='true'] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
   @media (pointer: coarse) { a, button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; } }
+  .brand { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; color: var(--foreground); text-decoration: none; font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }
+  .brand-mark { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 0.7rem; background: var(--primary); color: var(--primary-foreground); font-size: 1.05rem; }
+  .brand:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .bar-spacer { flex: 1; }
+  .swatches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.375rem; }
+  .swatches button { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+  .swatches button span { width: 1.5rem; height: 1.5rem; border-radius: 999px; }
+  .swatches button[aria-checked='true'] { box-shadow: inset 0 0 0 2px var(--ring); }
+  html[data-accent='teal'] { --primary: #7fd8c8; --ring: #7fd8c8; }
+  html[data-accent='amber'] { --primary: #e8c476; --ring: #e8c476; }
+  html[data-accent='violet'] { --primary: #c4aef2; --ring: #c4aef2; }
+  html[data-theme='light'][data-accent='teal'] { --primary: #0b6e63; --ring: #0b6e63; }
+  html[data-theme='light'][data-accent='amber'] { --primary: #8a5a00; --ring: #8a5a00; }
+  html[data-theme='light'][data-accent='violet'] { --primary: #5b3ea8; --ring: #5b3ea8; }
+  html[data-contrast='high'] { --background: #000000; --foreground: #ffffff; --card: #000000; --card-foreground: #ffffff; --popover: #0a0a0a; --popover-foreground: #ffffff; --muted: #111111; --muted-foreground: #e0e0e0; --accent: #1c1c1c; --accent-foreground: #ffffff; --border: rgb(255 255 255 / 50%); --input: rgb(255 255 255 / 65%); }
+  html[data-theme='light'][data-contrast='high'] { --background: #ffffff; --foreground: #000000; --card: #ffffff; --card-foreground: #000000; --popover: #ffffff; --popover-foreground: #000000; --muted: #f0f0f0; --muted-foreground: #222222; --accent: #e8e8e8; --accent-foreground: #000000; --border: rgb(0 0 0 / 45%); --input: rgb(0 0 0 / 60%); }
+  html[data-contrast='high'] body { background: var(--background); }
+  html[data-glass='off'] .hub-bar, html[data-glass='off'] .sheet { background: var(--background); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  @media (forced-colors: active) {
+    .hub-bar, .sheet { background: Canvas; backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .brand-mark, .install-wrap, .swatches button span { forced-color-adjust: none; }
+    /* Pressed state is colour-only and forced colours erase it. */
+    .chips button[aria-checked='true'], .swatches button[aria-checked='true'] { outline: 2px solid Highlight; outline-offset: 1px; }
+  }
+
+  /* Print: content only, black on white (dark theme text would otherwise
+     print near-white on white when backgrounds are dropped). */
+  @media print {
+    .hub-bar, .install-wrap, .install-hint, .sheet-backdrop, .skip-link, .search, .retry, .saved .remove, .recents, .copy-links, .conn { display: none !important; }
+    /* Selectors match the accent/theme/contrast rules' specificity (and
+       come later), else those vars win over a plain :root reset in print
+       (dark amber/high-contrast printed near-invisible on white). */
+    html[data-theme='light'][data-accent], html[data-accent], html[data-theme='light'][data-contrast='high'], html[data-contrast='high'], html[data-theme='light'], :root { --background: #ffffff; --ring: #000000; --chart-1: #000000; --chart-2: #000000; --chart-3: #000000; --chart-4: #000000; --chart-5: #000000; --foreground: #000000; --card: #ffffff; --card-foreground: #000000; --popover: #ffffff; --popover-foreground: #000000; --muted: #f0f0f0; --muted-foreground: #333333; --accent: #eeeeee; --accent-foreground: #000000; --border: #999999; --primary: #000000; --primary-foreground: #ffffff; }
+    html, body { background: #ffffff !important; color: #000000 !important; }
+    main { max-width: none; padding: 0; }
+    body.install-shown { padding-bottom: 0; }
+    a { color: #000000 !important; text-decoration: underline; }
+    .grid .tile, .legal p, .status, .source-note { color: #000000 !important; }
+  }
 </style>

@@ -1,7 +1,7 @@
 {
-  "name": "Gokul\u2019s apps",
+  "name": "Gokul’s apps",
   "short_name": "Apps",
-  "description": "All of Gokul Saraswat\u2019s apps in one place.",
+  "description": "All of Gokul Saraswat’s apps in one place.",
   "start_url": "/apps/",
   "scope": "/apps/",
   "display": "standalone",
@@ -37,10 +37,44 @@
     "productivity",
     "utilities"
   ],
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "display_override": [
-    "window-controls-overlay",
     "standalone",
     "minimal-ui"
+  ],
+  "shortcuts": [
+    {
+      "name": "Apps",
+      "url": "/apps/",
+      "icons": [
+        {
+          "src": "pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "About",
+      "url": "/apps/about",
+      "icons": [
+        {
+          "src": "pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "FAQ",
+      "url": "/apps/faq",
+      "icons": [
+        {
+          "src": "pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

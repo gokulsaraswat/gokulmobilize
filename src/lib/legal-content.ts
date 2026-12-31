@@ -42,7 +42,7 @@ export const legalContent: Record<string, LegalSection[]> = {
   cookies: [
     {
       heading: "What is stored on your device",
-      body: "The hub does not use advertising or tracking cookies. It stores your display settings (theme, density, text size, motion, saved-list visibility) in local storage, caches the app list and pages for offline use, and keeps any \"Saved for later\" items in IndexedDB on this device.",
+      body: "The hub does not use advertising or tracking cookies. It stores your display settings (theme, accent, contrast, density, text size, motion, glass, saved-list and install-button visibility) in local storage, caches the app list and pages for offline use, and keeps any \"Saved for later\" items in IndexedDB on this device.",
     },
     {
       heading: "Sign-in storage",
@@ -78,7 +78,7 @@ export const legalContent: Record<string, LegalSection[]> = {
     },
     {
       heading: "What is \"Saved for later\"?",
-      body: "Blog posts and courses you save on the Portfolio site appear here on the same device, so you can jump back to them from the hub.",
+      body: "Blog posts and courses saved in this browser appear here, so you can jump back to them from the hub. They are stored on this device only and can be removed with the ✕ next to each item.",
     },
   ],
   privacy: [
@@ -88,7 +88,7 @@ export const legalContent: Record<string, LegalSection[]> = {
     },
     {
       heading: "Sign-in",
-      body: "Optional sign-in is handled by Supabase Auth with Google or GitHub. The hub receives your name, email and avatar from the provider you choose, and uses them only to show your account status. It does not sell or share this data.",
+      body: "Optional sign-in is handled by Supabase Auth with Google or GitHub. The hub receives your name, email and avatar from the provider you choose, shows your account status, and records an access request (your name and email) so an admin can approve or deny hub access. It does not sell or share this data.",
     },
     {
       heading: "Linked apps",

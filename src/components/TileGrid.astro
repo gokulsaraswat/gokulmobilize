@@ -6,13 +6,31 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
 
 <section aria-labelledby="apps-heading">
   <div class="head">
-    <h1 id="apps-heading">Apps</h1>
+    <h1 id="apps-heading" tabindex="-1">Apps</h1>
+    <span class="conn" role="status" hidden></span>
+    <button type="button" class="copy-links" aria-label="Copy all app links" title="Copy all app links" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+    </button>
     <label class="search">
       <span class="sr-only">Search apps</span>
-      <input type="search" placeholder="Search apps" autocomplete="off" />
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+      <input type="search" placeholder="Search apps" autocomplete="off" maxlength="100" aria-keyshortcuts="/" aria-controls="apps-grid" aria-describedby="apps-status" />
+      <button type="button" class="clear" aria-label="Clear search" hidden>✕</button>
     </label>
   </div>
-  <p class="status" role="status" hidden></p>
+  <p class="status" id="apps-status" role="status" hidden></p>
+  <p class="quick-hint">Press <kbd>1</kbd>–<kbd>9</kbd> to open an app · <kbd>/</kbd> to search</p>
+  <button type="button" class="retry" hidden>Try again</button>
+  <nav class="favourites" aria-label="Pinned apps" hidden>
+    <span class="recents-label">★ Pinned</span>
+    <span class="favourites-row"></span>
+  </nav>
+  <nav class="recents" aria-label="Recently opened apps" hidden>
+    <span class="recents-label">Recent</span>
+    <span class="recents-row"></span>
+    <button type="button" class="recents-clear" aria-label="Clear recent apps" title="Clear recent apps">✕</button>
+  </nav>
+  <p class="source-note" hidden>Showing the bundled app list — the live list is not connected yet. Tiles still open the real apps.</p>
   <noscript>
     <ul class="noscript-apps">
       <li><a href="https://bestportofolio.vercel.app/">Portfolio</a></li>
@@ -21,7 +39,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       <li><a href="https://gokulsaraswat.github.io/Markdown-studio/">InkForge (Markdown Studio)</a></li>
     </ul>
   </noscript>
-  <ul class="grid" data-config-url={configUrl} data-fallback-url={fallbackUrl} aria-busy="true">
+  <ul class="grid" id="apps-grid" data-config-url={configUrl} data-fallback-url={fallbackUrl} aria-busy="true">
     {Array.from({ length: 4 }, () => <li class="tile skeleton" aria-hidden="true"></li>)}
   </ul>
   <template id="tile-template">
@@ -30,7 +48,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
         <span class="monogram" aria-hidden="true"></span>
         <span class="name"></span>
         <span class="description"></span>
+        <span class="sr-only external-note" hidden>(opens in browser)</span>
       </a>
+      <button type="button" class="pin" aria-pressed="false" aria-label="Pin app" title="Pin to top">☆</button>
     </li>
   </template>
 </section>
@@ -38,26 +58,50 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
 <script>
   import { createConfigStore } from '../lib/hub-config';
   import { renderTiles } from '../lib/render-tiles';
+  import { normalizeSearch } from '../lib/search';
+  import { parsePrefs, PREFS_KEY } from '../lib/prefs';
+  import { parseRecents, recordRecent, RECENTS_KEY, type RecentEntry } from '../lib/recents';
+  import { parseFavourites, pinnedFirst, toggleFavourite, FAVOURITES_KEY } from '../lib/favourites';
+  import { isTypingTarget, quickOpenIndex } from '../lib/quick-open';
 
   const grid = document.querySelector<HTMLUListElement>('.grid')!;
   const search = document.querySelector<HTMLInputElement>('.search input')!;
+  const status = document.querySelector<HTMLParagraphElement>('.status')!;
+  const sourceNote = document.querySelector<HTMLParagraphElement>('.source-note')!;
+  const retry = document.querySelector<HTMLButtonElement>('.retry')!;
   let painted = false;
+  const echoQuery = () => search.value.trim().replace(/[\u0000-\u001f\u007f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '');
   const applySearch = () => {
-    const query = search.value.trim().toLowerCase();
+    const query = normalizeSearch(search.value);
     let visible = 0;
+    // Token-AND: "studio markdown" matches "Markdown Studio" in any
+    // order; a spaceless query ("gspace") matches spaced names too.
+    const tokens = query.split(' ').filter(Boolean);
     grid.querySelectorAll<HTMLLIElement>(':scope > li').forEach((item) => {
-      const match = !query || (item.textContent ?? '').toLowerCase().includes(query);
-      item.hidden = !match;
+      const text = item.dataset.search ?? '';
+      const match = tokens.length === 0 || tokens.every((token) => text.includes(token)) ||
+        text.replace(/ /g, '').includes(query.replace(/ /g, ''));
+      if (painted) item.hidden = !match; // pre-paint rows are skeletons, not tiles
       if (match) visible += 1;
     });
     if (painted) {
       status.textContent =
-        grid.childElementCount === 0 ? 'No apps to show yet.' : visible === 0 ? `No apps match “${search.value.trim()}”.` : '';
+        grid.childElementCount === 0
+          ? 'No apps to show yet.'
+          : visible === 0
+            ? `No apps match “\u2068${echoQuery()}\u2069”.`
+            : query
+              ? `${visible} app${visible === 1 ? '' : 's'} match${visible === 1 ? 'es' : ''} “\u2068${echoQuery()}\u2069”.`
+              : '';
       status.hidden = status.textContent === '';
     }
   };
-  search.addEventListener('input', applySearch);
-  const status = document.querySelector<HTMLParagraphElement>('.status')!;
+  const clear = document.querySelector<HTMLButtonElement>('.search .clear')!;
+  search.addEventListener('input', () => { clear.hidden = search.value === ''; applySearch(); });
+  clear.addEventListener('click', () => { search.value = ''; clear.hidden = true; applySearch(); search.focus(); });
+  search.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && search.value) { search.value = ''; clear.hidden = true; applySearch(); }
+  });
   const template = document.querySelector<HTMLTemplateElement>('#tile-template')!;
   const store = createConfigStore(grid.dataset.configUrl!, undefined, undefined, grid.dataset.fallbackUrl);
   const native = import.meta.env.PUBLIC_HUB_NATIVE === 'true';
@@ -66,27 +110,206 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   if (native) {
     grid.addEventListener('click', async (event) => {
       const link = (event.target as Element).closest<HTMLAnchorElement>('a[data-open-in-browser]');
-      if (!link) return;
+      if (!link || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (link.dataset.opening) return;
+      link.dataset.opening = 'true';
       event.preventDefault();
-      const { Browser } = await import('@capacitor/browser');
-      await Browser.open({ url: link.href });
+      try {
+        const { Browser } = await import('@capacitor/browser');
+        await Browser.open({ url: link.href });
+      } catch {
+        window.location.href = link.href; // in-app browser unavailable: still open the app
+      } finally {
+        delete link.dataset.opening;
+      }
     });
   }
 
-  store.subscribe((config) => {
+
+  // --- Recent apps, ordering, copy-links, connectivity (device-local) ---
+  const recentsNav = document.querySelector<HTMLElement>('.recents')!;
+  const recentsRow = document.querySelector<HTMLElement>('.recents-row')!;
+  const copyBtn = document.querySelector<HTMLButtonElement>('.copy-links')!;
+  const conn = document.querySelector<HTMLElement>('.conn')!;
+  const loadRecents = (): RecentEntry[] => { try { return parseRecents(JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]')); } catch { return []; } };
+  const loadPrefs = () => { try { return parsePrefs(JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch { return parsePrefs(null); } };
+  let recents = loadRecents();
+  const loadFavourites = (): string[] => { try { return parseFavourites(JSON.parse(localStorage.getItem(FAVOURITES_KEY) || '[]')); } catch { return []; } };
+  let favourites = loadFavourites();
+  const favNav = document.querySelector<HTMLElement>('.favourites')!;
+  const favRow = document.querySelector<HTMLElement>('.favourites-row')!;
+  const buzz = () => { try { if (loadPrefs().haptics === 'on') navigator.vibrate?.(10); } catch {} };
+  const tileItems = () => [...grid.querySelectorAll<HTMLLIElement>(':scope > li[data-app-id]')];
+  const applyOrderAndRecents = () => {
+    if (!painted) return;
+    const prefs = loadPrefs();
+    const items = tileItems();
+    const rank = new Map(recents.map((e, i) => [e.id, i]));
+    const ordered = [...items].sort((a, b) => {
+      if (prefs.sort === 'az') return (a.querySelector('.name')?.textContent ?? '').localeCompare(b.querySelector('.name')?.textContent ?? '');
+      if (prefs.sort === 'recent') return (rank.get(a.dataset.appId!) ?? 99) - (rank.get(b.dataset.appId!) ?? 99);
+      return 0;
+    });
+    const finalOrder = pinnedFirst(ordered, favourites, (li) => li.dataset.appId!);
+    // appendChild moves nodes: a focused tile keeps focus across reorder.
+    finalOrder.forEach((li) => grid.appendChild(li));
+    items.forEach((li) => {
+      const pin = li.querySelector<HTMLButtonElement>('.pin');
+      if (!pin) return;
+      const on = favourites.includes(li.dataset.appId!);
+      const name = li.querySelector('.name')?.textContent ?? li.dataset.appId!;
+      pin.setAttribute('aria-pressed', String(on));
+      pin.setAttribute('aria-label', `${on ? 'Unpin' : 'Pin'} ${name}`);
+      pin.title = on ? 'Unpin' : 'Pin to top';
+      pin.textContent = on ? '★' : '☆';
+      li.classList.toggle('is-pinned', on);
+    });
+    const byId = new Map(items.map((li) => [li.dataset.appId!, li]));
+    const chips = recents.flatMap((e) => {
+      const li = byId.get(e.id); const a = li?.querySelector<HTMLAnchorElement>('a.tile');
+      if (!li || !a) return [];
+      const chip = document.createElement('a');
+      chip.className = 'recent-chip'; chip.href = a.href;
+      if (a.target) { chip.target = a.target; chip.rel = a.rel; }
+      if (a.dataset.openInBrowser !== undefined) chip.dataset.openInBrowser = '';
+      const mono = document.createElement('span'); mono.className = 'recent-mono'; mono.setAttribute('aria-hidden', 'true');
+      mono.textContent = li.querySelector('.monogram')?.textContent ?? '';
+      const name = document.createElement('span'); name.textContent = li.querySelector('.name')?.textContent ?? e.id;
+      chip.append(mono, name);
+      chip.addEventListener('click', () => noteOpened(e.id));
+      return [chip];
+    });
+    recentsRow.replaceChildren(...chips);
+    recentsNav.hidden = prefs.hideRecent === 'true' || chips.length === 0 || search.value.trim() !== '';
+    const favChips = favourites.flatMap((id) => {
+      const li = byId.get(id); const a = li?.querySelector<HTMLAnchorElement>('a.tile');
+      if (!li || !a) return [];
+      const chip = document.createElement('a');
+      chip.className = 'recent-chip'; chip.href = a.href;
+      if (a.target) { chip.target = a.target; chip.rel = a.rel; }
+      if (a.dataset.openInBrowser !== undefined) chip.dataset.openInBrowser = '';
+      const mono = document.createElement('span'); mono.className = 'recent-mono'; mono.setAttribute('aria-hidden', 'true');
+      mono.textContent = li.querySelector('.monogram')?.textContent ?? '';
+      const name = document.createElement('span'); name.textContent = li.querySelector('.name')?.textContent ?? id;
+      chip.append(mono, name);
+      chip.addEventListener('click', () => { buzz(); noteOpened(id); });
+      return [chip];
+    });
+    favRow.replaceChildren(...favChips);
+    favNav.hidden = prefs.hideFavourites === 'true' || favChips.length === 0 || search.value.trim() !== '';
+    copyBtn.hidden = items.length === 0;
+  };
+  const noteOpened = (id: string) => {
+    recents = recordRecent(recents, id, Date.now());
+    try { localStorage.setItem(RECENTS_KEY, JSON.stringify(recents)); } catch {}
+  };
+  grid.addEventListener('click', (event) => {
+    const pin = (event.target as Element).closest<HTMLButtonElement>('.pin');
+    const li = (event.target as Element).closest<HTMLLIElement>('li[data-app-id]');
+    if (pin && li) {
+      favourites = toggleFavourite(favourites, li.dataset.appId!);
+      try { localStorage.setItem(FAVOURITES_KEY, JSON.stringify(favourites)); } catch {}
+      buzz();
+      applyOrderAndRecents();
+      // Reorder moved the focused pin with its tile; keep focus on it.
+      li.querySelector<HTMLButtonElement>('.pin')?.focus({ preventScroll: true });
+      if (search.value.trim() === '') {
+        status.textContent = favourites.includes(li.dataset.appId!)
+          ? `${li.querySelector('.name')?.textContent ?? 'App'} pinned to top.`
+          : `${li.querySelector('.name')?.textContent ?? 'App'} unpinned.`;
+        status.hidden = false;
+      }
+      return;
+    }
+    if (li && event.button === 0 && !event.metaKey && !event.ctrlKey) { buzz(); noteOpened(li.dataset.appId!); }
+  });
+  document.querySelector('.recents-clear')?.addEventListener('click', () => {
+    recents = []; try { localStorage.removeItem(RECENTS_KEY); } catch {}
+    applyOrderAndRecents();
+    document.querySelector<HTMLElement>('#apps-heading')?.focus({ preventScroll: true });
+  });
+  copyBtn.addEventListener('click', async () => {
+    const lines = tileItems().map((li) => `${li.querySelector('.name')?.textContent ?? ''} — ${li.querySelector<HTMLAnchorElement>('a.tile')?.href ?? ''}`);
+    try { await navigator.clipboard.writeText(lines.join('\n')); status.textContent = `${lines.length} app links copied.`; }
+    catch { status.textContent = 'Copy failed — clipboard unavailable.'; }
+    status.hidden = false;
+  });
+  const syncConn = () => { conn.hidden = navigator.onLine; conn.textContent = navigator.onLine ? '' : '● Offline'; };
+  window.addEventListener('offline', syncConn);
+  window.addEventListener('online', syncConn);
+  syncConn();
+  document.addEventListener('keydown', (event) => {
+    if (event.metaKey || event.ctrlKey || event.altKey || isTypingTarget(event.target)) return;
+    if (loadPrefs().hideQuickKeys === 'true') return;
+    const visible = tileItems().filter((li) => !li.hidden);
+    const index = quickOpenIndex(event.key, visible.length);
+    if (index < 0) return;
+    const link = visible[index].querySelector<HTMLAnchorElement>('a.tile');
+    if (!link) return;
+    event.preventDefault(); buzz(); noteOpened(visible[index].dataset.appId!); link.click();
+  });
+  document.addEventListener('hub-prefs', applyOrderAndRecents);
+  window.addEventListener('storage', (e) => {
+    if (e.key === RECENTS_KEY || e.key === PREFS_KEY || e.key === FAVOURITES_KEY || e.key === null) { recents = loadRecents(); favourites = loadFavourites(); applyOrderAndRecents(); }
+  });
+  search.addEventListener('input', applyOrderAndRecents);
+
+  store.subscribe((config, source) => {
     painted = true;
+    retry.hidden = true;
+    sourceNote.hidden = source !== 'bundled';
     renderTiles(grid, template, config, target);
+    applyOrderAndRecents();
     applySearch();
   });
   store.load().catch(() => {}).then(() => {
     if (painted) return;
     grid.replaceChildren();
     grid.setAttribute('aria-busy', 'false');
-    status.textContent = navigator.onLine ? 'Apps could not be loaded. Try again later.' : 'You are offline. Apps appear once you reconnect.';
+    status.textContent = navigator.onLine ? 'Apps could not be loaded.' : 'You are offline. Apps appear once you reconnect.';
     status.hidden = false;
+    retry.hidden = false;
   });
-  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && store.refresh());
-  window.addEventListener('online', () => store.refresh());
+  retry.addEventListener('click', async () => {
+    retry.disabled = true;
+    status.textContent = 'Loading apps…';
+    await store.load().catch(() => {});
+    retry.disabled = false;
+    if (!painted) {
+      status.textContent = navigator.onLine ? 'Apps could not be loaded.' : 'You are offline. Apps appear once you reconnect.';
+      retry.focus();
+    } else if (document.activeElement === document.body) {
+      // Success hid the focused retry button: land on the heading.
+      document.querySelector<HTMLElement>('#apps-heading')?.focus();
+    }
+  });
+  // Tab-flipping fired a no-cache config fetch on every return; a minute
+  // between opportunistic refreshes is plenty (interval below is 5 min,
+  // retry/load always fetch; the load just done counts as a refresh).
+  let lastRefresh = Date.now();
+  const refreshThrottled = () => {
+    if (Date.now() - lastRefresh < 60_000) return;
+    lastRefresh = Date.now();
+    store.refresh();
+  };
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refreshThrottled());
+  window.addEventListener('online', () => { if (document.visibilityState === 'visible') refreshThrottled(); });
+  // Published tile changes land without a reload while the hub stays open.
+  window.setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) store.refresh(); }, 5 * 60 * 1000);
+  // "/" jumps to search from anywhere (not while typing in a field).
+  document.addEventListener('keydown', (event) => {
+    const target = event.target as HTMLElement;
+    if ((event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.repeat &&
+        !document.querySelector('.sheet-backdrop:not([hidden])')) ||
+        (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.repeat && !event.isComposing &&
+        !document.querySelector('.sheet-backdrop:not([hidden])') &&
+        !document.querySelector('.account-panel') &&
+        !/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && !target.isContentEditable)) {
+      event.preventDefault();
+      search.focus();
+      search.select();
+    }
+  });
 </script>
 
 <style>
@@ -98,21 +321,47 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     margin-bottom: 1rem;
   }
   h1 {
-    font-size: var(--text-2xl);
+    font-size: clamp(1.75rem, 6vw, 2.5rem);
+    letter-spacing: -0.02em;
     margin: 0;
     flex: 1;
+  }
+  .search {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .search svg {
+    position: absolute;
+    left: 0.875rem;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--muted-foreground);
+    pointer-events: none;
   }
   .search input {
     min-height: 2.75rem;
     width: min(16rem, 100%);
-    padding: 0 0.75rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: var(--card);
-    color: var(--card-foreground);
+    padding: 0 2.75rem 0 2.625rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--foreground);
     font: inherit;
     font-size: max(16px, var(--text-sm));
   }
+  .search .clear {
+    position: absolute;
+    right: 0.125rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--muted-foreground);
+    cursor: pointer;
+  }
+  .search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
   .search input:focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
@@ -126,7 +375,10 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     white-space: nowrap;
   }
   @media (max-width: 30rem) {
-    .search, .search input {
+    .search {
+      width: 100%;
+    }
+    .search input {
       width: 100%;
     }
   }
@@ -135,13 +387,20 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     margin: 0;
     padding: 0;
     display: grid;
-    gap: 0.5rem 1.5rem;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 13.5rem), 1fr));
+    gap: 0.25rem 1rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  @media (min-width: 40rem) {
+    .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem 1.5rem; }
+  }
+  @media (min-width: 64rem) {
+    .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
   .grid :global(.tile) {
     display: grid;
-    gap: 0.25rem;
-    min-height: 6.5rem;
+    gap: 0.375rem;
+    min-height: 7.5rem;
+    align-content: start;
     padding: 1rem 0.25rem;
     border-top: 1px solid var(--border);
     background: transparent;
@@ -165,25 +424,33 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   .grid :global(.monogram) {
     display: grid;
     place-items: center;
-    width: 3rem;
-    height: 3rem;
-    border-radius: 0.875rem;
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 1.1rem;
     background: color-mix(in srgb, var(--tile-accent, var(--primary)) 18%, transparent);
     color: var(--tile-accent, var(--primary));
-    font-size: var(--text-lg);
+    font-size: var(--text-xl);
     font-weight: 700;
   }
   .grid :global(.name) {
     font-weight: 600;
+    overflow-wrap: anywhere;
   }
   .grid :global(.description) {
     color: var(--muted-foreground);
     font-size: var(--text-sm);
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
   }
   .grid .skeleton {
-    border-top: 0;
-    border-radius: 1rem;
-    background: var(--muted);
+    border-top: 1px solid var(--border);
+    background:
+      linear-gradient(var(--muted), var(--muted)) 0.25rem 1rem / 3.5rem 3.5rem no-repeat,
+      linear-gradient(var(--muted), var(--muted)) 0.25rem 5.25rem / 60% 0.875rem no-repeat,
+      linear-gradient(var(--muted), var(--muted)) 0.25rem 6.5rem / 85% 0.75rem no-repeat;
     animation: pulse 1.2s var(--motion-ease-enter) infinite alternate;
   }
   @keyframes pulse {
@@ -199,6 +466,24 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   .status {
     color: var(--muted-foreground);
   }
+  .retry {
+    min-height: 2.75rem;
+    padding: 0 1.125rem;
+    border: 0;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--foreground);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .retry:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .retry:disabled { opacity: 0.6; cursor: progress; }
+  .source-note {
+    margin: 0 0 1rem;
+    color: var(--muted-foreground);
+    font-size: var(--text-sm);
+  }
   .noscript-apps {
     display: grid;
     gap: 0.5rem;
@@ -210,12 +495,44 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     display: flex;
     align-items: center;
     min-height: 2.75rem;
-    padding: 0 1rem;
-    border: 1px solid var(--border);
-    border-radius: 1rem;
-    background: var(--card);
+    padding: 0 0.25rem;
+    border-bottom: 1px solid var(--border);
     color: var(--card-foreground);
     font-weight: 600;
     text-decoration: none;
   }
+
+  .conn { color: var(--muted-foreground); font-size: var(--text-sm); font-weight: 600; }
+  .copy-links { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--foreground); cursor: pointer; }
+  .copy-links[hidden] { display: none; }
+  .copy-links svg { width: 1.125rem; height: 1.125rem; }
+  .copy-links:focus-visible, .recent-chip:focus-visible, .recents-clear:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .recents { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 1rem; }
+  .recents[hidden] { display: none; }
+  .recents-label { color: var(--muted-foreground); font-size: var(--text-sm); font-weight: 600; }
+  .recents-row { display: flex; gap: 0.375rem; overflow-x: auto; scrollbar-width: none; padding-block: 0.25rem; }
+  .recents-row::-webkit-scrollbar { display: none; }
+  .recent-chip { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 0.875rem 0 0.375rem; border-radius: 999px; background: var(--accent); color: var(--foreground); font-size: var(--text-sm); font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .recent-mono { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.65rem; background: color-mix(in srgb, var(--primary) 20%, transparent); color: var(--primary); font-weight: 700; }
+  .recents-clear { flex: none; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+  /* List layout: one de-boxed row per app, icon-first (settings: App layout). */
+  :global(html[data-layout='list']) .grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  :global(html[data-layout='list']) .grid :global(.tile) { grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 1rem; min-height: 4.5rem; align-content: center; padding: 0.75rem 0.25rem; }
+  :global(html[data-layout='list']) .grid :global(.monogram) { grid-row: 1 / span 2; width: 3rem; height: 3rem; border-radius: 0.95rem; }
+  :global(html[data-layout='list']) .grid :global(.description) { -webkit-line-clamp: 1; }
+  .favourites { display: flex; align-items: center; gap: 0.5rem; margin: 0 0 0.5rem; }
+  .favourites[hidden] { display: none; }
+  .favourites-row { display: flex; gap: 0.375rem; overflow-x: auto; scrollbar-width: none; padding-block: 0.25rem; }
+  .favourites-row::-webkit-scrollbar { display: none; }
+  .grid > li { position: relative; }
+  .pin { position: absolute; top: 0.25rem; right: 0; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); font-size: 1.125rem; cursor: pointer; }
+  .pin[aria-pressed='true'] { color: var(--primary); }
+  .pin:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  @media (hover: hover) { .pin { opacity: 0.45; } .grid > li:hover .pin, .pin:focus-visible, .pin[aria-pressed='true'] { opacity: 1; } }
+  .quick-hint { display: none; margin: 0 0 1rem; color: var(--muted-foreground); font-size: var(--text-sm); }
+  .quick-hint kbd { padding: 0.05rem 0.4rem; border-bottom: 2px solid var(--border); border-radius: 0.35rem; background: var(--accent); color: var(--foreground); font: inherit; font-weight: 700; }
+  @media (hover: hover) and (pointer: fine) { .quick-hint { display: block; } }
+  :global(html[data-hide-quick-keys='true']) .quick-hint { display: none; }
+  @media print { .pin, .favourites, .quick-hint { display: none !important; } }
+  @media (forced-colors: active) { .recent-chip, .copy-links { border: 1px solid ButtonText; } .pin[aria-pressed='true'] { outline: 2px solid Highlight; } }
 </style>

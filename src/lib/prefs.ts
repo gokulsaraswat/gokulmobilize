@@ -1,0 +1,78 @@
+/** Display preferences (this device only). Validated on read: junk in storage
+ *  falls back per-field instead of leaving settings half-on. The pre-paint
+ *  inline script in Base.astro mirrors these whitelists. */
+export interface HubPrefs {
+  theme: 'dark' | 'light' | 'system';
+  density: 'comfortable' | 'compact';
+  textSize: 'small' | 'medium' | 'large';
+  reduceMotion: 'true' | 'false';
+  hideSaved: 'true' | 'false';
+  accent: 'green' | 'teal' | 'amber' | 'violet';
+  contrast: 'normal' | 'high';
+  glass: 'on' | 'off';
+  hideInstall: 'true' | 'false';
+  hideShare: 'true' | 'false';
+  layout: 'grid' | 'list';
+  sort: 'default' | 'az' | 'recent';
+  hideRecent: 'true' | 'false';
+  hideFavourites: 'true' | 'false';
+  haptics: 'on' | 'off';
+  hideQuickKeys: 'true' | 'false';
+}
+
+export const PREFS_KEY = 'hub-prefs';
+
+export const DEFAULT_PREFS: HubPrefs = {
+  theme: 'dark',
+  density: 'comfortable',
+  textSize: 'medium',
+  reduceMotion: 'false',
+  hideSaved: 'false',
+  accent: 'green',
+  contrast: 'normal',
+  glass: 'on',
+  hideInstall: 'false',
+  hideShare: 'false',
+  layout: 'grid',
+  sort: 'default',
+  hideRecent: 'false',
+  hideFavourites: 'false',
+  haptics: 'on',
+  hideQuickKeys: 'false',
+};
+
+const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+  allowed.includes(value as T) ? (value as T) : fallback;
+
+export function parsePrefs(raw: unknown): HubPrefs {
+  const p = (raw && typeof raw === 'object' ? raw : {}) as Partial<Record<keyof HubPrefs, unknown>>;
+  return {
+    theme: pick(p.theme, ['dark', 'light', 'system'], DEFAULT_PREFS.theme),
+    density: pick(p.density, ['comfortable', 'compact'], DEFAULT_PREFS.density),
+    textSize: pick(p.textSize, ['small', 'medium', 'large'], DEFAULT_PREFS.textSize),
+    reduceMotion: pick(p.reduceMotion, ['true', 'false'], DEFAULT_PREFS.reduceMotion),
+    hideSaved: pick(p.hideSaved, ['true', 'false'], DEFAULT_PREFS.hideSaved),
+    accent: pick(p.accent, ['green', 'teal', 'amber', 'violet'], DEFAULT_PREFS.accent),
+    contrast: pick(p.contrast, ['normal', 'high'], DEFAULT_PREFS.contrast),
+    glass: pick(p.glass, ['on', 'off'], DEFAULT_PREFS.glass),
+    hideInstall: pick(p.hideInstall, ['true', 'false'], DEFAULT_PREFS.hideInstall),
+    hideShare: pick(p.hideShare, ['true', 'false'], DEFAULT_PREFS.hideShare),
+    layout: pick(p.layout, ['grid', 'list'], DEFAULT_PREFS.layout),
+    sort: pick(p.sort, ['default', 'az', 'recent'], DEFAULT_PREFS.sort),
+    hideRecent: pick(p.hideRecent, ['true', 'false'], DEFAULT_PREFS.hideRecent),
+    hideFavourites: pick(p.hideFavourites, ['true', 'false'], DEFAULT_PREFS.hideFavourites),
+    haptics: pick(p.haptics, ['on', 'off'], DEFAULT_PREFS.haptics),
+    hideQuickKeys: pick(p.hideQuickKeys, ['true', 'false'], DEFAULT_PREFS.hideQuickKeys),
+  };
+}
+
+/** The theme actually painted: "system" follows the OS scheme. */
+export function resolveTheme(prefs: HubPrefs, systemDark: boolean): 'dark' | 'light' {
+  return prefs.theme === 'system' ? (systemDark ? 'dark' : 'light') : prefs.theme;
+}
+
+export function themeColor(prefs: HubPrefs, systemDark: boolean): string {
+  const resolved = resolveTheme(prefs, systemDark);
+  if (prefs.contrast === 'high') return resolved === 'light' ? '#ffffff' : '#000000';
+  return resolved === 'light' ? '#f4f8f5' : '#0d1512';
+}

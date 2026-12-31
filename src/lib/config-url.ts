@@ -1,3 +1,5 @@
+import { isDeadUrlHost, isLoopbackHost, isPrivateHost } from './host-guard.ts';
+
 export interface ConfigUrls {
   /** Live published config, or the bundled when no valid live URL is configured. */
   primary: string;
@@ -16,8 +18,13 @@ export function resolveConfigUrls(configured: string | undefined, baseUrl: strin
   if (!trimmed) return { primary: mock };
   try {
     const url = new URL(trimmed);
-    const localHttp = url.protocol === 'http:' && (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
-    if (url.protocol === 'https:' || localHttp) return { primary: url.href, fallback: mock };
+    const localHttp = url.protocol === 'http:' && isLoopbackHost(url.hostname);
+    // A fragment is never sent to the server: it is a paste error, and
+    // keeping it would make source/cache comparisons lie about the URL.
+    if ((url.protocol === 'https:' || localHttp) && !url.username && !url.password && !url.hash &&
+        // Auto-fetched on every hub load: a private/intranet config host
+        // would make every visitor's browser probe LAN services.
+        (!isPrivateHost(url.hostname) || isLoopbackHost(url.hostname)) && !isDeadUrlHost(url)) return { primary: url.href, fallback: mock };
   } catch {
     // fall through to mock
   }

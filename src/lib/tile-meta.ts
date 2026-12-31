@@ -12,4 +12,6 @@ export const tileMeta: Partial<Record<AppId, TileMeta>> = {
   studio: { description: 'Write and preview Markdown', accentVar: '--chart-3' },
   gym: { description: 'Gym management', accentVar: '--chart-4' },
   admin: { description: 'Sign in to manage the apps', accentVar: '--chart-5' },
+  hub: { description: 'All your apps in one place', accentVar: '--chart-2' },
+  converter: { description: 'Convert files and formats', accentVar: '--chart-4' },
 };

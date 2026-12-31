@@ -1,6 +1,6 @@
 import { generateSW } from 'workbox-build';
 
-const base = '/apps/';
+const base = '/apps/'; // precache URL prefix
 
 const toCleanUrl = (url) => url.replace(/index\.html$/, '').replace(/\.html$/, '');
 
@@ -19,13 +19,15 @@ const { count, size, warnings } = await generateSW({
   modifyURLPrefix: { '': base },
   swDest: 'dist/sw.js',
   manifestTransforms: [cleanHtmlUrls],
-  navigateFallback: base,
-  navigateFallbackAllowlist: [/^\/apps(\/|$)/],
+  // No navigateFallback: every real page is precached, so a fallback would
+  // only mask unknown routes (styled 404) by serving the hub home instead.
   runtimeCaching: [
     {
       urlPattern: ({ url }) => /\/_astro\/(client|AccountMenu)\.[^/]+\.js$/.test(url.pathname),
       handler: 'StaleWhileRevalidate',
-      options: { cacheName: 'sign-in-island' },
+      // Hashed filenames change per deploy: cap entries/age or every deploy's
+      // island chunk accumulates in Cache Storage forever.
+      options: { cacheName: 'sign-in-island', expiration: { maxEntries: 4, maxAgeSeconds: 30 * 24 * 60 * 60 } },
     },
   ],
   skipWaiting: true,

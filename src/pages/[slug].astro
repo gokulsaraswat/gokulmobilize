@@ -11,10 +11,20 @@ const { slug } = Astro.params as { slug: FooterPageSlug };
 const { title } = Astro.props;
 const sections = legalContent[slug] ?? [];
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-const hrefFor = (href: string) => (href.startsWith('/apps/') ? `${base}${href.slice('/apps'.length)}` : href);
+const native = import.meta.env.PUBLIC_HUB_NATIVE === 'true';
+const hrefFor = (href: string) => {
+  if (!href.startsWith('/apps/')) return href;
+  const path = `${base}${href.slice('/apps'.length)}`;
+  // Native/Capacitor serves extension-less paths as the root index: name the file.
+  return native && path !== '/' ? `${path.replace(/\/$/, '')}.html` : path;
+};
+const rawDescription = sections[0]?.body;
+const description = rawDescription && rawDescription.length > 160
+  ? `${rawDescription.slice(0, 157).replace(/[\uD800-\uDBFF]$/, '').replace(/\s+\S*$/, '')}…`
+  : rawDescription;
 ---
 
-<Base title={`${title} · Gokul’s apps`}>
+<Base title={`${title} · Gokul’s apps`} description={description}>
   <article class="legal">
     <h1>{title}</h1>
     {
@@ -67,14 +77,14 @@ const hrefFor = (href: string) => (href.startsWith('/apps/') ? `${base}${href.sl
     display: flex;
     align-items: center;
     min-height: 2.75rem;
-    padding: 0 0.75rem;
-    border-radius: var(--radius-md);
+    padding: 0 0.25rem;
+    border-bottom: 1px solid var(--border);
     color: var(--foreground);
     font-weight: 550;
     text-decoration: none;
   }
   .sitemap a:hover {
-    background: var(--accent);
+    background: color-mix(in srgb, var(--primary) 6%, transparent);
   }
   .sitemap a:focus-visible,
   .back a:focus-visible {
@@ -85,6 +95,9 @@ const hrefFor = (href: string) => (href.startsWith('/apps/') ? `${base}${href.sl
     margin-top: 2rem;
   }
   .back a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
     color: inherit;
     font-weight: 600;
     text-underline-offset: 4px;

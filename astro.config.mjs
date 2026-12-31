@@ -5,6 +5,7 @@ import { defineConfig } from 'astro/config';
 const native = process.env.PUBLIC_HUB_NATIVE === 'true';
 
 export default defineConfig({
+  site: 'https://gokulmobilize.vercel.app',
   base: native ? '/' : '/apps',
   outDir: native ? './dist-native' : './dist',
   build: { format: 'file', inlineStylesheets: 'auto' },
