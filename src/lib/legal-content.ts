@@ -36,7 +36,7 @@ export const legalContent: Record<string, LegalSection[]> = {
     },
     {
       heading: "Access requests",
-      body: "Admin access is invite-only. If you need access to an app, ask Gokul directly; signing in alone does not grant access.",
+      body: "Crew access is invite-only. If you need access to an app, ask Gokul directly; signing in alone does not grant access.",
     },
   ],
   cookies: [
@@ -88,7 +88,7 @@ export const legalContent: Record<string, LegalSection[]> = {
     },
     {
       heading: "Sign-in",
-      body: "Optional sign-in is handled by Supabase Auth with Google or GitHub. The hub receives your name, email and avatar from the provider you choose, shows your account status, and records an access request (your name and email) so an admin can approve or deny hub access. It does not sell or share this data.",
+      body: "Optional sign-in is handled by Supabase Auth with Google or GitHub. The hub receives your name, email and avatar from the provider you choose, shows your account status, and records an access request (your name and email) so the Boss or a crew lead can approve or deny hub access. It does not sell or share this data.",
     },
     {
       heading: "Linked apps",
@@ -102,7 +102,7 @@ export const legalContent: Record<string, LegalSection[]> = {
   terms: [
     {
       heading: "Using the hub",
-      body: "Gokul's apps is provided as-is for accessing Gokul Saraswat's apps. You may use the hub and the public apps for personal, lawful purposes. Admin areas are invite-only and only for people granted access.",
+      body: "Gokul's apps is provided as-is for accessing Gokul Saraswat's apps. You may use the hub and the public apps for personal, lawful purposes. Crew areas are invite-only and only for people granted access.",
     },
     {
       heading: "Availability",

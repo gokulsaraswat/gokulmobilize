@@ -41,6 +41,7 @@ test('stripAuthParams removes OAuth leftovers and keeps the rest', () => {
 });
 
 test('access labels and error explanations', () => {
+  assert.equal(accessLabel('admin'), 'Hub crew lead'); // never the Admin word in UI (Ft)
   assert.equal(accessLabel('pending'), 'Access pending approval');
   assert.equal(accessLabel('unknown'), 'Access status unavailable');
   assert.match(explainAuthError(new Error('Manual linking is disabled')), /Allow manual linking/);

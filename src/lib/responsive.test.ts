@@ -146,3 +146,19 @@ test('prefs persist before hub-prefs; pin focus survives refresh; voice stops; p
   assert.match(grid, /hub-tiles-rerender', stop/);
   assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/); // timings unchanged
 });
+
+test('notifications prompt: no double-ask, Off/reset/other-tab wins over late grant', () => {
+  const base = read('../layouts/Base.astro');
+  assert.match(base, /if \(notifAsking\) return;/);
+  assert.match(base, /if \(gen !== notifGen\) return;/);
+  assert.match(base, /b\.dataset\.value === 'false'\) notifGen \+= 1/);
+  assert.match(base, /disarmReset\(\); notifGen \+= 1;/);
+  assert.match(read('./prefs.ts'), /notifications: 'false',/); // default off
+});
+
+test('no Admin/Super Admin words in visible legal/account copy (Ft: Boss/crew only)', () => {
+  const legal = read('./legal-content.ts');
+  assert.doesNotMatch(legal, /\bAdmin\b|\ban admin\b|Super Admin/);
+  assert.match(legal, /Boss or a crew lead can approve/);
+  assert.doesNotMatch(read('./account.ts'), /'Hub admin'/);
+});

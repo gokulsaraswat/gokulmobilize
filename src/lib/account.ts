@@ -117,7 +117,7 @@ export function safeAvatarUrl(value: unknown): string | null {
 }
 
 const LABELS: Record<AppAccessStatus | 'unknown', string> = {
-  admin: 'Hub admin',
+  admin: 'Hub crew lead',
   member: 'Hub member',
   pending: 'Access pending approval',
   denied: 'Access not approved',

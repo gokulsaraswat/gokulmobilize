@@ -169,9 +169,13 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     });
   };
   let prefs = loadPrefs();
+  // Notification permission is async: a second Minimal tap must not
+  // prompt twice, and Off/reset/other-tab during the prompt must win
+  // over the late grant (it used to flip notifications back on).
+  let notifGen = 0; let notifAsking = false;
   applyPrefs(prefs, false);
   // Other tabs and OS scheme flips (System theme) apply live, no reload.
-  window.addEventListener('storage', (e) => { if (e.key === PREFS_KEY || e.key === null) { prefs = loadPrefs(); applyPrefs(prefs, false); } });
+  window.addEventListener('storage', (e) => { if (e.key === PREFS_KEY || e.key === null) { notifGen += 1; prefs = loadPrefs(); applyPrefs(prefs, false); } });
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (prefs.theme === 'system') applyPrefs(prefs, false); });
   const resetButton = document.querySelector<HTMLButtonElement>('.sheet-reset');
   let resetArmTimer: number | undefined;
@@ -281,12 +285,18 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
       if (key === 'analytics' && b.dataset.value === 'false') { try { localStorage.removeItem('hub-open-counts'); } catch {} }
       // Notifications is a real switch, not stored-only (default off):
       // turning it on asks the browser; denied/unsupported stays off.
+      if (key === 'notifications' && b.dataset.value === 'false') notifGen += 1;
       if (key === 'notifications' && b.dataset.value === 'true') {
+        if (notifAsking) return;
+        notifAsking = true;
+        const gen = ++notifGen;
         const toast = document.querySelector<HTMLElement>('.nav-toast');
         const say = (text: string) => { if (toast) { toast.textContent = text; toast.hidden = false; window.clearTimeout((say as any)._t); (say as any)._t = window.setTimeout(() => { toast.hidden = true; }, 4200); } };
-        if (!('Notification' in window)) { say('Notifications are not supported in this browser — staying off.'); return; }
+        if (!('Notification' in window)) { notifAsking = false; say('Notifications are not supported in this browser — staying off.'); return; }
         let permission = Notification.permission;
         try { if (permission === 'default') permission = await Notification.requestPermission(); } catch { permission = 'denied'; }
+        notifAsking = false;
+        if (gen !== notifGen) return; // Off/reset/other tab won while prompting
         if (permission !== 'granted') { say('Notifications are blocked for Apps in this browser — staying off. Allow them in site settings, then turn this on.'); return; }
         prefs = parsePrefs({ ...prefs, notifications: 'true' });
         applyPrefs(prefs);
@@ -310,7 +320,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
       window.clearTimeout(resetArmTimer); resetArmTimer = window.setTimeout(disarmReset, 5000);
       return;
     }
-    disarmReset();
+    disarmReset(); notifGen += 1;
     prefs = { ...DEFAULT_PREFS }; applyPrefs(prefs);
   });
   const isIos = (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) &&
