@@ -81,7 +81,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
       <div class="sheet" id="display-settings" role="dialog" aria-modal="true" aria-labelledby="display-settings-title">
         <div class="sheet-head"><h2 id="display-settings-title">Display settings</h2><button type="button" class="sheet-close" aria-label="Close settings">✕</button></div>
         <p class="sheet-note">Saved on this device only.</p>
-        <label class="sheet-search"><span class="sr-only">Search settings</span><input type="search" class="sheet-search-input" placeholder="Search settings…" autocomplete="off" maxlength="60" aria-label="Search settings" /></label>
+        <label class="sheet-search"><span class="sr-only">Search settings</span><input type="search" class="sheet-search-input" placeholder="Search settings…" autocomplete="off" enterkeyhint="search" maxlength="60" aria-label="Search settings" /></label>
         <p class="sheet-search-empty" role="status" hidden>No settings match.</p>
         <div class="sheet-row"><span id="pref-theme">Theme</span><span class="chips" role="radiogroup" aria-labelledby="pref-theme" data-pref="theme"><button type="button" role="radio" aria-checked="false" data-value="system">System</button><button type="button" role="radio" aria-checked="false" data-value="dark">Dark</button><button type="button" role="radio" aria-checked="false" data-value="light">Light</button></span></div>
         <div class="sheet-row"><span id="pref-tile-density">Tile density</span><span class="chips" role="radiogroup" aria-labelledby="pref-tile-density" data-pref="density"><button type="button" role="radio" aria-checked="false" data-value="comfortable">Comfy</button><button type="button" role="radio" aria-checked="false" data-value="compact">Compact</button></span></div>
@@ -111,6 +111,8 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
         <div class="sheet-row"><span id="pref-fontFamily">Font</span><span class="chips" role="radiogroup" aria-labelledby="pref-fontFamily" data-pref="fontFamily"><button type="button" role="radio" aria-checked="false" data-value="system">System</button><button type="button" role="radio" aria-checked="false" data-value="rounded">Rounded</button><button type="button" role="radio" aria-checked="false" data-value="serif">Serif</button><button type="button" role="radio" aria-checked="false" data-value="mono">Mono</button></span></div>
         <div class="sheet-row"><span id="pref-transitionStyle">Transitions</span><span class="chips" role="radiogroup" aria-labelledby="pref-transitionStyle" data-pref="transitionStyle"><button type="button" role="radio" aria-checked="false" data-value="spring">Spring</button><button type="button" role="radio" aria-checked="false" data-value="smooth">Smooth</button><button type="button" role="radio" aria-checked="false" data-value="fade">Fade</button><button type="button" role="radio" aria-checked="false" data-value="none">None</button></span></div>
         <div class="sheet-row"><span id="pref-errorStyle">Error screen</span><span class="chips" role="radiogroup" aria-labelledby="pref-errorStyle" data-pref="errorStyle"><button type="button" role="radio" aria-checked="false" data-value="crazy">Crazy</button><button type="button" role="radio" aria-checked="false" data-value="calm">Calm</button></span></div>
+        <div class="sheet-row"><span>Backup</span><span class="chips"><button type="button" class="sheet-backup-export">Download dated backup</button><label class="sheet-backup-load">Load backup<input type="file" accept="application/json" class="sr-only sheet-backup-file" /></label></span></div>
+        <div class="sheet-row sheet-backup-preview" hidden><span class="sheet-backup-label" role="status"></span><span class="chips"><button type="button" class="sheet-backup-restore">Restore</button><button type="button" class="sheet-backup-cancel">Cancel</button></span></div>
         <div class="sheet-row"><span>Reset</span><button type="button" class="sheet-reset">Defaults</button></div>
       </div>
     </div>
@@ -240,7 +242,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
       const q = fold(input.value.trim());
       let visible = 0;
       const tokens = q.split(/\s+/).filter(Boolean);
-      document.querySelectorAll<HTMLElement>('.sheet .sheet-row').forEach((row) => {
+      document.querySelectorAll<HTMLElement>('.sheet .sheet-row:not(.sheet-backup-preview)').forEach((row) => {
         // Choice names living only in aria-label/title (accent swatches)
         // must be searchable too; token-AND so "dark theme" matches.
         const labels = [...row.querySelectorAll('[aria-label], [title]')].map((el) => `${el.getAttribute('aria-label') ?? ''} ${el.getAttribute('title') ?? ''}`).join(' ');
@@ -318,6 +320,46 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     });
   });
   document.querySelector<HTMLSelectElement>('#language-select')?.addEventListener('change', (e) => { prefs = parsePrefs({ ...prefs, language: (e.target as HTMLSelectElement).value }); applyPrefs(prefs); });
+  // Backup/rollback (local design): dated download of settings + pinned +
+  // recent; loading a file only previews date/contents, Restore applies.
+  (() => {
+    const readJson = (key: string) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; } };
+    document.querySelector('.sheet-backup-export')?.addEventListener('click', () => {
+      const data = { exportedAt: new Date().toISOString(), prefs, favourites: readJson('hub-favourites') ?? [], recents: readJson('hub-recents') ?? [] };
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+      a.download = `g-mobilize-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    });
+    const preview = document.querySelector<HTMLElement>('.sheet-backup-preview');
+    const label = document.querySelector<HTMLElement>('.sheet-backup-label');
+    let pending: any = null;
+    const say = (text: string) => { if (preview && label) { label.textContent = text; preview.hidden = false; } };
+    document.querySelector<HTMLInputElement>('.sheet-backup-file')?.addEventListener('change', async (e) => {
+      const input = e.target as HTMLInputElement; const file = input.files?.[0]; input.value = '';
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        if (!data || typeof data !== 'object' || (!data.prefs && !Array.isArray(data.favourites) && !Array.isArray(data.recents))) { pending = null; say('That file is not a G Mobilize backup — nothing changed.'); return; }
+        pending = data;
+        const when = typeof data.exportedAt === 'string' && !Number.isNaN(Date.parse(data.exportedAt)) ? new Date(data.exportedAt).toLocaleString() : 'unknown date';
+        say(`Backup from ${when}: settings${Array.isArray(data.favourites) ? `, ${data.favourites.length} pinned` : ''}${Array.isArray(data.recents) ? `, ${data.recents.length} recent` : ''}. Restore replaces this device's copies.`);
+      } catch { pending = null; say('That file is not a G Mobilize backup — nothing changed.'); }
+    });
+    document.querySelector('.sheet-backup-cancel')?.addEventListener('click', () => { pending = null; if (preview) preview.hidden = true; });
+    document.querySelector('.sheet-backup-restore')?.addEventListener('click', () => {
+      if (!pending) return;
+      const data = pending; pending = null; if (preview) preview.hidden = true;
+      if (Array.isArray(data.favourites)) { try { localStorage.setItem('hub-favourites', JSON.stringify(data.favourites)); } catch {} }
+      if (Array.isArray(data.recents)) { try { localStorage.setItem('hub-recents', JSON.stringify(data.recents)); } catch {} }
+      if (data.prefs && typeof data.prefs === 'object') {
+        prefs = parsePrefs(data.prefs);
+        if (prefs.notifications === 'true' && (!('Notification' in window) || Notification.permission !== 'granted')) prefs = { ...prefs, notifications: 'false' };
+        applyPrefs(prefs);
+      }
+      window.dispatchEvent(new StorageEvent('storage', { key: 'hub-favourites' }));
+    });
+  })();
   resetButton?.addEventListener('click', () => {
     // One stray tap wiped every display pref: first tap arms, second resets.
     if (!resetButton.dataset.confirming) {
@@ -565,7 +607,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   .gear[hidden] { display: none; }
   .gear { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--foreground); cursor: pointer; }
   .gear:focus-visible, .sheet button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-  .sheet-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; padding: 1rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: rgb(0 0 0 / 45%); }
+  .sheet-backdrop { position: fixed; inset: 0; height: 100dvh; /* keyboard-safe: sheet shrinks with the on-screen keyboard instead of hiding behind it */ z-index: 60; display: flex; align-items: flex-end; justify-content: center; padding: 1rem max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); background: rgb(0 0 0 / 45%); }
   .sheet-backdrop[hidden] { display: none; }
   .sheet { width: min(28rem, 100%); max-height: 100%; overflow-y: auto; border: 1px solid var(--border); border-radius: 1.25rem; padding: 1.25rem; color: var(--foreground);
     background: color-mix(in srgb, var(--background) 82%, transparent); backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
@@ -596,7 +638,11 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   .skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 70; padding: 0.625rem 1rem; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-weight: 600; text-decoration: none; transition: top 0.15s ease; }
   .skip-link:focus-visible { top: max(0.75rem, env(safe-area-inset-top)); outline: 2px solid var(--ring); outline-offset: 2px; }
   main:focus { outline: none; }
-  html { scroll-padding-top: calc(5rem + env(safe-area-inset-top)); }
+  html { scroll-padding-top: calc(5rem + env(safe-area-inset-top)); scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+  input, textarea, select { scroll-margin-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+  @media (pointer: coarse) { input, textarea, select { font-size: max(16px, 1em); } } /* no iOS focus-zoom, phone or tablet */
+  .sheet-backup-load:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .sheet-backup-load { display: inline-grid; place-items: center; min-height: 2.75rem; padding: 0.375rem 0.75rem; border-radius: 999px; background: var(--accent); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
   #language-select { font-size: 1rem; max-width: 100%; min-width: 0; }
   .nav-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(5.75rem + env(safe-area-inset-bottom)); z-index: 56; width: max-content; max-width: calc(100dvw - 2rem); margin: 0; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--popover); color: var(--popover-foreground); font-size: var(--text-sm); text-align: center; box-shadow: var(--shadow-lg); }
   @media print { .nav-toast { display: none !important; } }

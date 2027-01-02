@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeSearch, tileSearchText } from './search.ts';
+import { matchesSearch, normalizeSearch, tileSearchText } from './search.ts';
 
 test('tile search matches name/description, accent- and case-insensitively', () => {
   assert.equal(tileSearchText('InkForge (Markdown Studio)', 'Write and preview Markdown'), 'inkforge markdown studio write and preview markdown');
@@ -34,4 +34,13 @@ test('punctuation is a separator: hyphenated queries match spaced names', () => 
   assert.equal(normalizeSearch('g-space'), 'g space');
   assert.ok(tileSearchText('InkForge (Markdown Studio)', '').includes(normalizeSearch('markdown-studio')));
   assert.ok(tileSearchText('G-Space', '').includes(normalizeSearch('g space')));
+});
+
+test('smart search: token-AND, spaceless and subsequence typing', () => {
+  const gspace = tileSearchText('GSpace', 'Notes and clipboard');
+  assert.ok(matchesSearch(gspace, 'gspc'));
+  assert.ok(matchesSearch(gspace, 'g space'));
+  assert.ok(matchesSearch(tileSearchText('InkForge (Markdown Studio)', ''), 'inkfrg'));
+  assert.ok(!matchesSearch(gspace, 'zzzz'));
+  assert.ok(matchesSearch(gspace, ''));
 });

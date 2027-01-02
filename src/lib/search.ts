@@ -22,3 +22,20 @@ export const normalizeSearch = (value: string): string =>
 
 export const tileSearchText = (name: string, description: string): string =>
   normalizeSearch(`${name} ${description}`);
+
+/** Smart search: token-AND, spaceless, and subsequence ("gspc", "inkfrg")
+ *  so fast/skipped-letter typing still finds the tile. Both args are
+ *  already normalizeSearch()ed. */
+export const matchesSearch = (text: string, query: string): boolean => {
+  const tokens = query.split(' ').filter(Boolean);
+  if (tokens.length === 0) return true;
+  const squashed = text.replace(/ /g, '');
+  if (squashed.includes(query.replace(/ /g, ''))) return true;
+  return tokens.every((token) => {
+    if (text.includes(token)) return true;
+    if (token.length < 3) return false;
+    let i = 0;
+    for (const ch of squashed) if (ch === token[i]) i += 1;
+    return i >= token.length;
+  });
+};

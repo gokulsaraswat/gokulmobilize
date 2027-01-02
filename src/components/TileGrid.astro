@@ -14,7 +14,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     <label class="search">
       <span class="sr-only">Search apps</span>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
-      <input type="search" placeholder="Search apps" autocomplete="off" maxlength="100" aria-keyshortcuts="/" aria-controls="apps-grid" aria-describedby="apps-status" />
+      <input type="search" placeholder="Search apps" autocomplete="off" enterkeyhint="search" maxlength="100" aria-keyshortcuts="/" aria-controls="apps-grid" aria-describedby="apps-status" />
       <button type="button" class="clear" aria-label="Clear search" hidden>✕</button><button type="button" class="voice" aria-label="Voice search" title="Voice search">🎙</button>
     </label>
   </div>
@@ -62,7 +62,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
 <script>
   import { createConfigStore } from '../lib/hub-config';
   import { renderTiles } from '../lib/render-tiles';
-  import { normalizeSearch } from '../lib/search';
+  import { matchesSearch, normalizeSearch } from '../lib/search';
   import { opensInNewTab, parsePrefs, PREFS_KEY } from '../lib/prefs';
   import { parseRecents, recordRecent, RECENTS_KEY, type RecentEntry } from '../lib/recents';
   import { parseFavourites, pinnedFirst, toggleFavourite, FAVOURITES_KEY } from '../lib/favourites';
@@ -82,11 +82,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     let visible = 0;
     // Token-AND: "studio markdown" matches "Markdown Studio" in any
     // order; a spaceless query ("gspace") matches spaced names too.
-    const tokens = query.split(' ').filter(Boolean);
     grid.querySelectorAll<HTMLLIElement>(':scope > li').forEach((item) => {
       const text = item.dataset.search ?? '';
-      const searchMatch = tokens.length === 0 || tokens.every((token) => text.includes(token)) ||
-        text.replace(/ /g, '').includes(query.replace(/ /g, ''));
+      const searchMatch = matchesSearch(text, query); // token-AND + spaceless + subsequence
       const match = searchMatch && (!painted || matchesTileFilter(tileFilter, item.dataset.appId ?? '', loadFavourites(), loadRecents().map((e) => e.id)));
       if (painted) item.hidden = !match; // pre-paint rows are skeletons, not tiles
       if (match) visible += 1;
@@ -342,17 +340,17 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   // it; a completed hold suppresses the tap so the app does not open.
   (() => {
     let timer = 0; let linger = 0; let active: HTMLElement | null = null;
-    let startX = 0; let startY = 0; let holding = false; let suppressUntil = 0;
-    const stop = () => { window.clearTimeout(timer); window.clearTimeout(linger); active?.classList.remove('is-crazy'); active = null; holding = false; };
+    let startX = 0; let startY = 0; let holding = false; let suppressUntil = 0; let holdPointer: number | null = null;
+    const stop = () => { window.clearTimeout(timer); window.clearTimeout(linger); active?.classList.remove('is-crazy'); active = null; holding = false; holdPointer = null; };
     // Release/leave after the party started: let the GIF party play out
     // briefly instead of vanishing the instant the finger lifts.
     const release = () => {
       window.clearTimeout(timer);
-      if (!active?.classList.contains('is-crazy')) { active = null; holding = false; return; }
+      if (!active?.classList.contains('is-crazy')) { active = null; holding = false; holdPointer = null; return; }
       // Suppress from RELEASE, not party start: holding past start+700ms
       // used to let the release tap open the app anyway.
       if (holding) suppressUntil = Date.now() + 700;
-      const tile = active; holding = false;
+      const tile = active; holding = false; holdPointer = null;
       window.clearTimeout(linger);
       linger = window.setTimeout(() => { tile.classList.remove('is-crazy'); if (active === tile) active = null; }, 2400);
     };
@@ -364,14 +362,18 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     grid.addEventListener('pointerdown', (e) => {
       const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile'); if (!tile) return;
       if (e.pointerType === 'mouse') return; // mouse uses hover below
-      arm(tile, 2500, e.clientX, e.clientY, true);
+      // Multi-touch: a second finger must not steal/re-arm the hold (its
+      // release then cancelled the first finger's party / ate its tap).
+      if (holding) { stop(); return; }
+      arm(tile, 2500, e.clientX, e.clientY, true); // arm->stop clears holdPointer, so set it after
+      holdPointer = e.pointerId;
     });
     // Only a touch hold cancels on move (scroll intent). Mouse hover used
     // to cancel on ANY move: start was (0,0), so hover 2s never fired.
-    grid.addEventListener('pointermove', (e) => { if (holding && active && Math.hypot(e.clientX - startX, e.clientY - startY) > 12) stop(); });
-    grid.addEventListener('pointerup', () => { if (holding) release(); });
+    grid.addEventListener('pointermove', (e) => { if (holding && e.pointerId === holdPointer && active && Math.hypot(e.clientX - startX, e.clientY - startY) > 12) stop(); });
+    grid.addEventListener('pointerup', (e) => { if (holding && e.pointerId === holdPointer) release(); });
     // Cancel = scroll/OS gesture took over: stop outright, never linger.
-    grid.addEventListener('pointercancel', () => { if (holding) stop(); });
+    grid.addEventListener('pointercancel', (e) => { if (holding && e.pointerId === holdPointer) stop(); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
     // A config refresh replaces every tile: the party/hold must not keep
     // running on a detached node (or suppress the next real tap).
@@ -541,7 +543,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   @media (min-width: 40rem) {
     .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.5rem 1.5rem; }
   }
-  @media (min-width: 64rem) {
+  /* 4 cols horizontal/wide only: 1024px portrait (12.9in iPad vertical)
+     stays mobile-like 3 cols, matching the bottom nav. */
+  @media (min-width: 64rem) and (orientation: landscape), (min-width: 80rem) {
     .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   }
   .grid :global(.tile) {

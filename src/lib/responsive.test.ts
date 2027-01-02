@@ -58,7 +58,7 @@ test('settings sheet chips one-line scroll, head stays reachable', () => {
 test('settings search filters rows; voice result actually filters tiles', () => {
   const base = read('../layouts/Base.astro');
   assert.match(base, /sheet-search-input/);
-  assert.match(base, /querySelectorAll<HTMLElement>\('\.sheet \.sheet-row'\)/);
+  assert.match(base, /querySelectorAll<HTMLElement>\('\.sheet \.sheet-row:not\(\.sheet-backup-preview\)'\)/);
   assert.match(base, /r\.dataset\.fontFamily=pick\(p\.fontFamily/); // pre-paint parity
   assert.match(base, /document\.documentElement\.dir = \(prefs\.language === 'ar'/);
   const grid = read('../components/TileGrid.astro');
@@ -70,7 +70,7 @@ test('crazy tiles: hover 2s survives mouse move, hold party lingers, tap-eat exp
   const grid = read('../components/TileGrid.astro');
   assert.match(grid, /arm\(tile, 2000, e\.clientX, e\.clientY, false\)/);
   assert.match(grid, /arm\(tile, 2500, e\.clientX, e\.clientY, true\)/);
-  assert.match(grid, /if \(holding && active && Math\.hypot/); // move cancels touch hold only
+  assert.match(grid, /if \(holding && e\.pointerId === holdPointer && active && Math\.hypot/); // move cancels touch hold only
   assert.match(grid, /suppressUntil = Date\.now\(\) \+ 700/);
   assert.match(grid, /Date\.now\(\) < suppressUntil/);
   assert.match(grid, /-webkit-touch-callout: none/);
@@ -121,7 +121,7 @@ test('empty filter states answer honestly; hiding chips resets filter; saved hon
 test('crazy hover survives pin corner; cancel/hidden stop; filter chips one line', () => {
   const grid = read('../components/TileGrid.astro');
   assert.match(grid, /closest\?\.\('li'\)\?\.contains\(tile\)/); // pin corner still hovering
-  assert.match(grid, /pointercancel', \(\) => \{ if \(holding\) stop\(\); \}/);
+  assert.match(grid, /pointercancel', \(e\) => \{ if \(holding && e\.pointerId === holdPointer\) stop\(\); \}/);
   assert.match(grid, /visibilitychange.*document\.hidden.*stop/);
   assert.match(grid, /\.filter-chips \{ display: flex; flex-wrap: nowrap;/);
   assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/);
@@ -181,4 +181,17 @@ test('orientation: tablet portrait mobile-like, tablet landscape laptop-like', (
   const grid = read('../components/TileGrid.astro');
   assert.match(grid, /Short horizontal \(landscape phone\)/);
   assert.match(grid, /min-height: 6\.5rem/);
+});
+
+test('picked YES: dated backup preview, keyboard-safe sheet, multi-touch party, 1024 portrait', () => {
+  const base = read('../layouts/Base.astro');
+  assert.match(base, /g-mobilize-backup-\$\{new Date\(\)\.toISOString\(\)\.slice\(0, 10\)\}\.json/);
+  assert.match(base, /sheet-backup-preview/);
+  assert.match(base, /height: 100dvh; \/\* keyboard-safe/);
+  assert.match(base, /scroll-margin-bottom/);
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /holdPointer/);
+  assert.match(grid, /Multi-touch/);
+  assert.match(grid, /min-width: 64rem\) and \(orientation: landscape\), \(min-width: 80rem\)/);
+  assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/); // timings unchanged
 });
