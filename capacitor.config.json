@@ -1,5 +1,6 @@
 {
   "appId": "com.gokulsaraswat.gokulmobilize",
-  "appName": "Gokul’s apps",
-  "webDir": "dist-native"
+  "appName": "Gokul\u2019s apps",
+  "webDir": "dist-native",
+  "backgroundColor": "#0d1512"
 }

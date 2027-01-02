@@ -33,6 +33,7 @@ Requirements: Node 24 (`.nvmrc`), plus `NODE_AUTH_TOKEN` (a GitHub token with `r
 | `cd android && ./gradlew assembleDebug` | debug APK at `android/app/build/outputs/apk/debug/app-debug.apk` (needs JDK 21 as `JAVA_HOME` and `ANDROID_HOME=~/Library/Android/sdk`) |
 | `npm run lint` | `astro check` (types + Astro diagnostics) |
 | `npm test` | unit tests (Node test runner) |
+| `npm run check:apk` | PWA + APK readiness check (manifest/icons/shortcuts, Capacitor, signing wiring; prints no secrets) |
 
 ## Environment variables
 See [.env.example](.env.example): `NODE_AUTH_TOKEN` (install only), `PUBLIC_HUB_CONFIG_URL` (empty = bundled config), `PUBLIC_SUPABASE_URL` + `PUBLIC_SUPABASE_ANON_KEY` (empty = no sign-in menu), `PUBLIC_SITE_ORIGIN` (app build only; CI reads the repo variable `vars.PUBLIC_SITE_ORIGIN`), `PUBLIC_HUB_NATIVE` (set by `scripts/build-native.mjs`; never set it for the web build). All `PUBLIC_*` values are baked in at build time, so changing one on Vercel needs a redeploy.

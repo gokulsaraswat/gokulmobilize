@@ -1,5 +1,8 @@
 # WORKLOG: gokulmobilize
 
+## 2027-01-02: Ft batch2 YES (main, NO deploy)
+- Ask AI / Music / Calendar header entry every page (icon+label, icon-only narrow phone) + manifest shortcuts + sitemap links; auto SEO/social (summary_large_image, og alt/dims, JSON-LD WebSite home-only); settings Most-opened analytics summary (device-only, off wins); PWA launch_handler; APK readiness: capacitor backgroundColor + `npm run check:apk` (manifest/icons/signing wiring, no secrets). GIF hold/hover + keyboard-safe + orientations untouched. Tests 113/113, check:apk pass.
+
 ## 2027-01-01: no Admin word in legal/account copy (main, NO deploy)
 - Go-through: visible "Admin access/areas", "an admin can approve", "Hub admin" label -> Crew/Boss/crew lead (Ft: never Admin/Super Admin in UI); guard tests added. Verified unchanged: one login Google/GitHub/email via G Crew, GIF tiles hold 2.5s touch/hover 2s mouse scroll cancels, GSpace first (bundled/noscript), notifications default off, one-line filter chips, glass bottom nav. Tests 104/104.
 ## 2027-01-01: human-eye go-through x3 (main, NO deploy)

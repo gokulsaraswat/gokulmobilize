@@ -1,7 +1,7 @@
 {
-  "name": "Gokul’s apps",
+  "name": "Gokul\u2019s apps",
   "short_name": "Apps",
-  "description": "All of Gokul Saraswat’s apps in one place.",
+  "description": "All of Gokul Saraswat\u2019s apps in one place.",
   "start_url": "/apps/",
   "scope": "/apps/",
   "display": "standalone",
@@ -75,6 +75,42 @@
           "type": "image/png"
         }
       ]
+    },
+    {
+      "name": "Ask AI",
+      "url": "https://bestportofolio.vercel.app/#ask-ai",
+      "icons": [
+        {
+          "src": "pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Music",
+      "url": "https://bestportofolio.vercel.app/#music",
+      "icons": [
+        {
+          "src": "pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Calendar",
+      "url": "https://admin-eta-six-83.vercel.app/calendar",
+      "icons": [
+        {
+          "src": "pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
-  ]
+  ],
+  "launch_handler": {
+    "client_mode": "navigate-existing"
+  }
 }

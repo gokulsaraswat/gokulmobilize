@@ -15,7 +15,8 @@
     "astro": "astro",
     "generate-pwa-assets": "pwa-assets-generator",
     "build:native": "node scripts/build-native.mjs && node scripts/bundle-apps.mjs",
-    "android:sync": "npm run build:native && cap sync android"
+    "android:sync": "npm run build:native && cap sync android",
+    "check:apk": "node scripts/check-apk.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^7.1.9",
