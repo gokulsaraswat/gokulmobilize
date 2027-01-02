@@ -82,3 +82,12 @@ test('regression2: party gate honours OS reduced-motion/save-data, save failure 
   assert.equal(isSafeCustomMediaSrc('https://example..com/x.gif'), false);
   assert.equal(isSafeCustomMediaSrc('https://cdn.example.com/x.gif'), true);
 });
+
+test('regression3: custom GIF waits for hold/hover party, kind spoof cannot bypass', () => {
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /choice\.kind === 'gif' \? \(img\.dataset\.poster/);
+  assert.match(grid, /img\.dataset\.custom === 'gif'/);
+  assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/);
+  assert.equal(normaliseChoice({ mode: 'custom', src: gifData, kind: 'image' }).kind, 'gif');
+  assert.equal(normaliseChoice({ mode: 'custom', src: 'https://cdn.example.com/x.mp4', kind: 'image' }).kind, 'video');
+});

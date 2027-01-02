@@ -68,9 +68,10 @@ export function normaliseChoice(input: unknown): SampleMediaChoice {
     return {
       mode: input.mode,
       src: input.src as string,
-      kind: input.kind === 'gif' || input.kind === 'video' || input.kind === 'image'
-        ? input.kind
-        : customMediaKind(input.src),
+      // Src wins over stored kind: kind:'image' on a GIF src must not
+      // bypass hold/hover + reduced-motion stilling.
+      kind: customMediaKind(input.src) !== 'image' ? customMediaKind(input.src)
+        : input.kind === 'gif' || input.kind === 'video' || input.kind === 'image' ? input.kind : 'image',
     };
   }
   if (input.mode === 'hidden' || input.mode === 'deleted') return { mode: input.mode };

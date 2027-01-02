@@ -545,9 +545,12 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     }
     const name = li.querySelector('.name')?.textContent ?? id;
     if (choice.mode === 'custom' && choice.src) {
-      img.src = choice.src;
+      // Custom GIF waits for the party like the sample (Ft hold/hover
+      // only): poster first, setTileAnimated swaps the GIF in. A custom
+      // still image shows as itself.
+      img.src = choice.kind === 'gif' ? (img.dataset.poster ?? '') : choice.src;
       img.alt = `${name} tile media`;
-      img.dataset.custom = 'true';
+      img.dataset.custom = choice.kind ?? 'image';
     } else {
       // Sample: still poster until the crazy party swaps the animated SVG in.
       img.src = img.dataset.poster ?? '';
@@ -564,7 +567,13 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     const video = li.querySelector<HTMLVideoElement>('video.tile-media-img');
     if (video) { if (on) void video.play().catch(() => {}); else video.pause(); return; }
     const img = li.querySelector<HTMLImageElement>('img.tile-media-img');
-    if (!img || img.dataset.custom) return;
+    if (!img) return;
+    if (img.dataset.custom === 'gif') {
+      const src = loadMediaChoices()[li.dataset.appId ?? '']?.src;
+      img.src = on && src ? src : (img.dataset.poster ?? img.src);
+      return;
+    }
+    if (img.dataset.custom) return; // custom still image: nothing to animate
     img.src = on ? (img.dataset.animated ?? img.src) : (img.dataset.poster ?? img.src);
   };
   grid.addEventListener('click', (e) => {
