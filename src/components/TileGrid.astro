@@ -628,8 +628,8 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   // it; a completed hold suppresses the tap so the app does not open.
   (() => {
     let timer = 0; let linger = 0; let active: HTMLElement | null = null;
-    let startX = 0; let startY = 0; let holding = false; let suppressUntil = 0; let holdPointer: number | null = null;
-    const stop = () => { window.clearTimeout(timer); window.clearTimeout(linger); if (active) setTileAnimated(active, false); active?.classList.remove('is-crazy'); active = null; holding = false; holdPointer = null; };
+    let startX = 0; let startY = 0; let holding = false; let lingering = false; let suppressUntil = 0; let holdPointer: number | null = null;
+    const stop = () => { window.clearTimeout(timer); window.clearTimeout(linger); if (active) setTileAnimated(active, false); active?.classList.remove('is-crazy'); active = null; holding = false; lingering = false; holdPointer = null; };
     // Release/leave after the party started: let the GIF party play out
     // briefly instead of vanishing the instant the finger lifts.
     const release = () => {
@@ -638,9 +638,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       // Suppress from RELEASE, not party start: holding past start+700ms
       // used to let the release tap open the app anyway.
       if (holding) suppressUntil = Date.now() + 700;
-      const tile = active; holding = false; holdPointer = null;
+      const tile = active; holding = false; holdPointer = null; lingering = true;
       window.clearTimeout(linger);
-      linger = window.setTimeout(() => { setTileAnimated(tile, false); tile.classList.remove('is-crazy'); if (active === tile) active = null; }, 2400);
+      linger = window.setTimeout(() => { setTileAnimated(tile, false); tile.classList.remove('is-crazy'); if (active === tile) { active = null; lingering = false; } }, 2400);
     };
     const arm = (tile: HTMLElement, ms: number, x: number, y: number, hold: boolean) => {
       // OS reduced-motion + save-data gate too: CSS killed the wiggle
@@ -648,7 +648,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       if (loadPrefs().crazyTiles !== 'true' || loadPrefs().reduceMotion === 'true' ||
         window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
         (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true) return;
-      stop(); active = tile; startX = x; startY = y; holding = hold;
+      stop(); active = tile; startX = x; startY = y; holding = hold; lingering = false;
       timer = window.setTimeout(() => { tile.classList.add('is-crazy'); setTileAnimated(tile, true); if (holding) suppressUntil = Date.now() + 700; buzz(); }, ms);
     };
     grid.addEventListener('pointerdown', (e) => {
@@ -656,7 +656,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       if (e.pointerType === 'mouse') return; // mouse uses hover below
       // Multi-touch: a second finger must not steal/re-arm the hold (its
       // release then cancelled the first finger's party / ate its tap).
-      if (holding) { stop(); return; }
+      if (holding) { if (active?.classList.contains('is-crazy')) suppressUntil = Date.now() + 700; stop(); return; }
       arm(tile, 2500, e.clientX, e.clientY, true); // arm->stop clears holdPointer, so set it after
       holdPointer = e.pointerId;
     });
@@ -678,7 +678,9 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
       grid.addEventListener('mouseover', (e) => {
         const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile');
-        if (tile && tile !== active) arm(tile, 2000, e.clientX, e.clientY, false);
+        // Re-entering during the linger must re-arm: tile===active used
+        // to block it, so the party died under a still-hovering mouse.
+        if (tile && (tile !== active || lingering)) arm(tile, 2000, e.clientX, e.clientY, false);
       });
       grid.addEventListener('mouseout', (e) => {
         const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile');

@@ -155,3 +155,41 @@ test('regression: scatter sample labels, cleared data, cleared title', () => {
   assert.match(ui, /viz-summary/, 'edit refreshes summary in place');
   assert.match(ui, /range\.max/, 'edit refreshes algorithm step range');
 });
+
+test('regression3: huge values, cleared target/range, dup custom/tree/graph, stale edit', () => {
+  for (const type of viz.CHART_TYPES) {
+    const svg = viz.renderSvg('chart', { title: 'T', type, data: '1e308:1e308,-1e308:-1e308,B:5' });
+    assert.ok(!/NaN|Infinity/.test(svg), `${type} huge values stay finite`);
+  }
+  assert.ok(!/NaN/.test(viz.renderSvg('algorithm', { title: 'T', type: 'bubble', data: '1e308,-1e308,0' })));
+  assert.deepEqual(viz.sortSteps([0, 5], 'linear-search', ''), [{ arr: [0, 5], hi: [] }], 'cleared target is not 0');
+  assert.deepEqual(viz.sortSteps([0, 5], 'binary-search', 'abc'), [{ arr: [0, 5], hi: [] }]);
+  assert.match(viz.snippetFor('function-plot', { title: 'T', expr: 'x', xmin: '', xmax: '' }), /xmin="-6\.28" xmax="6\.28"/);
+  assert.equal(viz.evalExpr('-2^2', 0), -4);
+  assert.equal(viz.evalExpr('2^-2', 0), 0.25);
+  assert.equal(viz.evalExpr('x2', 3), 6);
+  const dup = viz.normalizeVizSettings({ customExternal: [
+    { name: 'A', url: 'https://a.example.com/' },
+    { name: 'A', url: 'https://a.example.com/', embed: true }] });
+  assert.equal(dup.customExternal.length, 1, 'same name+link added twice = one entry');
+  assert.equal(dup.customExternal[0].embed, 'https://a.example.com/', 'embed wins on dedupe');
+  assert.equal(viz.treeToLines('Root\n  A\n    Leaf\n  B\n    Leaf'), 'Root\n  A\n    Leaf\n  B\n    Leaf', 'duplicate labels keep both branches');
+  assert.equal(viz.treeToLines('Root:A|B;A:Leaf;B:Leaf'), 'Root\n  A\n    Leaf\n  B\n    Leaf');
+  assert.equal((viz.renderSvg('tree', { title: 'T', children: 'Root\n  A\n    Leaf\n  B\n    Leaf' }).match(/Leaf/g) || []).length, 2);
+  assert.deepEqual(viz.parseGraph('A,B', 'A-B,B-A,A->B').links, [{ a: 'A', b: 'B', directed: true }], 'duplicate edges merge, directed wins');
+  assert.equal(viz.dataSummary('compare', { title: 'T', data: 'Speed:10:20' }), 'Speed Left 10 vs Right 20');
+  assert.match(viz.dataSummary('playground', { title: 'T', children: 'a\nb' }), /2 lines/);
+  assert.ok(viz.renderSvg('playground', { title: 'T', children: 'hello()' }).includes('hello()'));
+  assert.ok(!viz.snippetFor('playground', { title: 'T', code: '</Playground><b>x</b>' }).includes('\n</Playground><b>'), 'code cannot close the MDX block early');
+  assert.equal(viz.matchesQuery('Desmos Graphing Calculator math', 'c++'), false);
+  assert.equal(viz.matchesQuery('GSpace tools', 'g-space'), true);
+  assert.equal(viz.valuesFor(viz.VISUALIZERS[0], { overrides: { chart: { type: 'bogus' } } }).type, 'bar');
+  assert.equal(viz.valuesFor(viz.VISUALIZERS[3], { overrides: { algorithm: { algorithm: 'quick-sort' } } }).type, 'quick');
+  assert.ok(!/NaN/.test(viz.renderSvg('function-plot', { title: 'T', expr: 'tan(x)', xmin: '-3', xmax: '3' })));
+  const ui = read('./visualizers-ui.js');
+  assert.match(ui, /let v = valuesFor/, 'edit updates values Copy/Run read (no stale copy)');
+  assert.match(ui, /scope === "grid"/, 'card changes do not rebuild external embed/form');
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /tile !== active \|\| lingering/, 're-hover during linger re-arms party');
+  assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/); // timings unchanged
+});

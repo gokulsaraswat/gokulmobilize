@@ -68,6 +68,7 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
   let settings = normalizeVizSettings(null);
   try { settings = normalizeVizSettings(localStorage.getItem(storageKey)); } catch { /* optional */ }
   let query = "", category = "all", showHidden = false, editing = "", extQuery = "", extId = "desmos", embedId = "";
+  let customName = "", customUrl = "", customEmbed = false, customOpen = false;
   const steps = {}, running = new Map();
 
   root.classList.add("viz");
@@ -84,11 +85,15 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
   search.addEventListener("input", () => { query = search.value; renderGrid(); });
 
   const say = (text) => { msg.textContent = text; };
-  const persist = (next, note) => {
+  const persist = (next, note, scope = "both") => {
     settings = normalizeVizSettings(next);
     try { localStorage.setItem(storageKey, JSON.stringify(settings)); if (note) say(note); }
     catch { say("Shown here, but this browser refused to save (storage full/blocked)."); }
-    render();
+    // Scope the re-render: rebuilding the external section reloads a live
+    // embed and wipes the add-my-own form for a card-only change (and vv).
+    if (scope === "grid") renderGrid();
+    else if (scope === "ext") { renderChips(); renderExternal(); }
+    else render();
   };
   const copy = async (text, note) => {
     try { await navigator.clipboard.writeText(text); say(note); }
@@ -98,7 +103,7 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
 
   function renderChips() {
     chips.replaceChildren(...VIZ_CATEGORIES.map((c) => {
-      const b = btn(c === "all" ? "All" : c[0].toUpperCase() + c.slice(1), () => { category = c; render(); });
+      const b = btn(c === "all" ? "All" : c[0].toUpperCase() + c.slice(1), () => { category = c; renderGrid(); });
       b.setAttribute("aria-pressed", String(category === c));
       return b;
     }));
@@ -107,7 +112,8 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
   }
 
   function card(def) {
-    const v = valuesFor(def, settings);
+    // Mutable: edit updates v so Copy/Run actions never use stale values.
+    let v = valuesFor(def, settings);
     const hidden = settings.hidden.includes(def.id);
     const section = el("section", "viz-card"); section.id = `viz-${def.id}`;
     const head = el("h3");
@@ -151,14 +157,14 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
     if (def.id === "playground") actions.append(btn(running.has(def.id) ? "Stop" : "Run", () => {
       // Snapshot on tap: editing code never re-runs it; html/css render as themselves.
       if (running.has(def.id)) running.delete(def.id);
-      else running.set(def.id, { lang: ["js", "html", "css"].includes(v.lang) ? v.lang : "js", code: String(v.code ?? "") });
+      else running.set(def.id, { lang: ["js", "html", "css"].includes(v.lang) ? v.lang : "js", code: String(v.code ?? v.children ?? "") });
       renderGrid();
     }));
     const editBtn = btn("Edit", () => { editing = editing === def.id ? "" : def.id; renderGrid(); });
     editBtn.setAttribute("aria-expanded", String(editing === def.id));
     actions.append(editBtn, btn(hidden ? "Show" : "Hide", () => persist(
       { ...settings, hidden: hidden ? settings.hidden.filter((h) => h !== def.id) : [...settings.hidden, def.id] },
-      hidden ? `${def.name} shown.` : `${def.name} hidden — Hidden button brings it back.`)));
+      hidden ? `${def.name} shown.` : `${def.name} hidden — Hidden button brings it back.`, "grid")));
     section.append(actions);
 
     if (editing === def.id) {
@@ -166,7 +172,7 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
       const setValue = (key, value) => {
         settings = normalizeVizSettings({ ...settings, overrides: { ...settings.overrides, [def.id]: { ...settings.overrides[def.id], [key]: value } } });
         try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* shown anyway */ }
-        const next = valuesFor(def, settings);
+        const next = valuesFor(def, settings); v = next;
         preview.innerHTML = renderSvg(def.id, next, steps[def.id] ?? -1);
         head.firstChild.textContent = `${def.name} · ${next.title}`;
         form.querySelector("pre").textContent = snippetFor(def.id, next);
@@ -205,13 +211,13 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
         const i = order.indexOf(def.id), j = i + dir;
         if (j < 0 || j >= order.length) return;
         [order[i], order[j]] = [order[j], order[i]];
-        persist({ ...settings, order }, "Order saved on this device.");
+        persist({ ...settings, order }, "Order saved on this device.", "grid");
       };
       const row = el("div", "viz-actions");
       row.append(btn("Move earlier", () => move(-1)), btn("Move later", () => move(1)),
         btn("Reset sample", () => {
           const overrides = { ...settings.overrides }; delete overrides[def.id];
-          persist({ ...settings, overrides }, "Sample restored.");
+          persist({ ...settings, overrides }, "Sample restored.", "grid");
         }));
       form.append(row);
       section.append(form);
@@ -271,10 +277,10 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
     const isHidden = settings.hiddenExternal.includes(selected.id);
     actions.append(btn(isHidden ? "Show" : "Hide", () => persist(
       { ...settings, hiddenExternal: isHidden ? settings.hiddenExternal.filter((h) => h !== selected.id) : [...settings.hiddenExternal, selected.id] },
-      isHidden ? `${selected.name} shown.` : `${selected.name} hidden — Hidden button brings it back.`)));
+      isHidden ? `${selected.name} shown.` : `${selected.name} hidden — Hidden button brings it back.`, "ext")));
     if (selected.custom) actions.append(btn("Delete mine", () => persist(
       { ...settings, customExternal: settings.customExternal.filter((c) => c.id !== selected.id) },
-      `${selected.name} removed from your list.`)));
+      `${selected.name} removed from your list.`, "ext")));
     extSection.append(actions);
     if (!selected.embed) extSection.append(el("p", "viz-blurb", "This site opens as a website (no in-place embed offered)."));
     if (selected.embed && embedId === selected.id) {
@@ -289,21 +295,28 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
     }
 
     const details = el("details");
+    details.open = customOpen;
+    details.addEventListener("toggle", () => { customOpen = details.open; });
     details.append(el("summary", "", "Edit my curated list"));
     const form = el("div", "viz-edit");
-    const nameInput = el("input"); nameInput.type = "text"; nameInput.placeholder = "My visualizer";
+    const nameInput = el("input"); nameInput.type = "text"; nameInput.placeholder = "My visualizer"; nameInput.value = customName;
+    nameInput.addEventListener("input", () => { customName = nameInput.value; });
     const nameWrap = el("label", "", "Name"); nameWrap.append(nameInput);
-    const urlInput = el("input"); urlInput.type = "url"; urlInput.placeholder = "https://example.com/tool"; urlInput.inputMode = "url";
+    const urlInput = el("input"); urlInput.type = "url"; urlInput.placeholder = "https://example.com/tool"; urlInput.inputMode = "url"; urlInput.value = customUrl;
+    urlInput.addEventListener("input", () => { customUrl = urlInput.value; });
     const urlWrap = el("label", "", "https link"); urlWrap.append(urlInput);
-    const embedCheck = el("input"); embedCheck.type = "checkbox"; embedCheck.style.width = "20px"; embedCheck.style.height = "20px";
+    const embedCheck = el("input"); embedCheck.type = "checkbox"; embedCheck.style.width = "20px"; embedCheck.style.height = "20px"; embedCheck.checked = customEmbed;
+    embedCheck.addEventListener("change", () => { customEmbed = embedCheck.checked; });
     const checkWrap = el("label", "viz-step"); checkWrap.append(embedCheck, document.createTextNode("Try embedding it here (website fallback stays)"));
     form.append(nameWrap, urlWrap, checkWrap, btn("Add", () => {
       const url = validExternalUrl(urlInput.value);
       if (!nameInput.value.trim() || !url) { say("Give the visualizer a name and an https:// link. Nothing saved."); return; }
+      const addedName = nameInput.value.trim();
+      customName = ""; customUrl = ""; customEmbed = false;
       persist({ ...settings, customExternal: [...settings.customExternal, {
-        id: `custom-${Date.now()}`, name: nameInput.value.trim(), category: "external",
+        id: `custom-${Date.now()}`, name: addedName, category: "external",
         blurb: "Your saved visualizer.", url, embed: embedCheck.checked ? url : null, custom: true,
-      }] }, `${nameInput.value.trim()} added to your list.`);
+      }] }, `${addedName} added to your list.`, "ext");
     }), el("p", "viz-blurb", "Hide/show any curated tool above; your additions and choices save on this device."));
     details.append(form);
     extSection.append(details);

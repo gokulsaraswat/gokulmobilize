@@ -74,7 +74,6 @@ export const EXTERNAL_VISUALIZERS = [
 
 export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const attr = (s) => String(s ?? "").replace(/\s+/g, " ").trim().replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
-const num = (v, fallback = 0) => { const n = Number(v); return Number.isFinite(n) ? n : fallback; };
 const clampList = (arr, max) => arr.slice(0, max);
 
 // Strict numeric token (platform MDX parity): "" / "0x10" / "Infinity"
@@ -112,7 +111,16 @@ export function parseGraph(nodes, edges) {
     }
     return null;
   }).filter(Boolean), 40);
-  return { names, links };
+  // Duplicate / reversed edges drew the same line repeatedly (darker,
+  // arrowheads stacked); one link per pair, directed wins.
+  const byPair = new Map();
+  for (const l of links) {
+    const key = [l.a, l.b].sort().join("\u0000");
+    const prev = byPair.get(key);
+    if (!prev) byPair.set(key, l);
+    else if (l.directed && !prev.directed) byPair.set(key, l);
+  }
+  return { names, links: [...byPair.values()] };
 }
 export function parseHeatmap(data) {
   const src = String(data ?? "");
@@ -132,6 +140,15 @@ export function parseTree(data) {
     if (!children.has(parent)) children.set(parent, []);
     if (kid && !children.get(parent).includes(kid) && children.get(parent).length < 10) children.get(parent).push(kid);
   };
+  // Instance tree alongside the legacy name map: the same label under two
+  // parents (index.tsx in two folders) is two nodes, not one merged node
+  // whose second branch silently vanished from preview + snippet lines.
+  const roots = [];
+  const byName = new Map();
+  const nodeFor = (name) => {
+    if (!byName.has(name)) { const node = { name, children: [] }; byName.set(name, node); roots.push(node); }
+    return byName.get(name);
+  };
   if (src.includes("|") || src.includes(";") || (!src.includes("\n") && src.includes(":"))) {
     // Legacy slice-D alias: Parent:Child|Child;Child:Leaf
     for (const part of src.split(";")) {
@@ -139,7 +156,18 @@ export function parseTree(data) {
       if (i < 0) continue;
       const parent = part.slice(0, i).trim().slice(0, 32);
       const kids = clampList(part.slice(i + 1).split("|").map((x) => x.trim().slice(0, 32)).filter(Boolean), 10);
-      if (parent && kids.length) kids.forEach((kid) => add(parent, kid));
+      if (parent && kids.length) {
+        const parentNode = nodeFor(parent);
+        kids.forEach((kid) => {
+          add(parent, kid);
+          const kidNode = byName.get(kid) && roots.includes(byName.get(kid)) && kid !== parent
+            ? byName.get(kid) : { name: kid, children: [] };
+          if (!byName.has(kid)) byName.set(kid, kidNode);
+          const ri = roots.indexOf(kidNode);
+          if (ri >= 0 && kidNode !== parentNode) roots.splice(ri, 1);
+          if (!parentNode.children.some((c) => c.name === kid) && parentNode.children.length < 10) parentNode.children.push(kidNode);
+        });
+      }
     }
   } else {
     // Canonical: indented lines, 2 spaces (or a tab) per level.
@@ -150,25 +178,31 @@ export function parseTree(data) {
       const depth = Math.min(Math.floor(indent / 2), 8);
       const name = line.trim().slice(0, 32);
       while (stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
-      if (stack.length) add(stack[stack.length - 1].name, name);
-      else if (!children.has(name)) children.set(name, children.get(name) ?? []);
-      stack.push({ name, depth });
+      const node = { name, children: [] };
+      if (stack.length) {
+        add(stack[stack.length - 1].name, name);
+        if (stack[stack.length - 1].node.children.length < 10) stack[stack.length - 1].node.children.push(node);
+      } else {
+        if (!children.has(name)) children.set(name, children.get(name) ?? []);
+        roots.push(node);
+      }
+      if (!byName.has(name)) byName.set(name, node);
+      stack.push({ name, depth, node });
     }
   }
   const childSet = new Set([...children.values()].flat());
-  const roots = [...children.keys()].filter((k) => !childSet.has(k));
-  return { children, roots: roots.length ? roots : [...children.keys()].slice(0, 1) };
+  const legacyRoots = [...children.keys()].filter((k) => !childSet.has(k));
+  return { children, roots: legacyRoots.length ? legacyRoots : [...children.keys()].slice(0, 1), tree: roots };
 }
 export function treeToLines(data) {
-  const { children, roots } = parseTree(data);
-  const lines = [], seen = new Set();
-  const walk = (name, depth) => {
-    if (seen.has(name) || lines.length >= 60) return;
-    seen.add(name);
-    lines.push(`${"  ".repeat(depth)}${name}`);
-    (children.get(name) ?? []).forEach((kid) => walk(kid, depth + 1));
+  const { tree } = parseTree(data);
+  const lines = [];
+  const walk = (node, depth) => {
+    if (lines.length >= 60 || depth > 8) return;
+    lines.push(`${"  ".repeat(depth)}${node.name}`);
+    node.children.forEach((kid) => walk(kid, depth + 1));
   };
-  roots.forEach((r) => walk(r, 0));
+  tree.forEach((r) => walk(r, 0));
   return lines.join("\n");
 }
 export function parseCompare(data) {
@@ -197,19 +231,17 @@ export function evalExpr(expr, x) {
     let v = parseFactor(depth + 1);
     for (;;) {
       if (peek() === "*" || peek() === "/") { const op = src[pos++]; const r = parseFactor(depth + 1); v = op === "*" ? v * r : v / r; }
-      else if (peek() === "(" || peek() === "x" || /[a-z]/.test(peek() ?? "")) v *= parseFactor(depth + 1); // implicit multiply: 2x, 2sin(x)
+      else if (peek() === "(" || peek() === "x" || /[a-z0-9.]/.test(peek() ?? "")) v *= parseFactor(depth + 1); // implicit multiply: 2x, x2, 2sin(x)
       else return v;
     }
   }
   function parseFactor(depth) {
-    let v = parseUnary(depth + 1);
+    // Power binds tighter than unary minus: -2^2 = -(2^2) = -4, 2^-2 = 1/4.
+    if (peek() === "-") { pos++; return -parseFactor(depth + 1); }
+    if (peek() === "+") { pos++; return parseFactor(depth + 1); }
+    let v = parseAtom(depth + 1);
     if (peek() === "^") { pos++; v = Math.pow(v, parseFactor(depth + 1)); }
     return v;
-  }
-  function parseUnary(depth) {
-    if (peek() === "-") { pos++; return -parseUnary(depth + 1); }
-    if (peek() === "+") { pos++; return parseUnary(depth + 1); }
-    return parseAtom(depth + 1);
   }
   function parseAtom(depth) {
     if (depth > 24) throw new Error("deep");
@@ -239,8 +271,11 @@ export function sortSteps(values, algorithm = "bubble", target) {
   const a = [...values].slice(0, 16);
   if (type === "binary-search" || type === "linear-search") {
     const arr = type === "binary-search" ? [...a].sort((x, y) => x - y) : a;
-    const goal = Number(target);
+    const goal = numToken(target);
     const steps = [{ arr: [...arr], hi: [] }];
+    // Cleared/junk target is not 0: Number("")===0 used to "find" a 0
+    // the user never searched for.
+    if (!Number.isFinite(goal)) return steps;
     if (type === "linear-search") {
       for (let i = 0; i < arr.length; i++) { steps.push({ arr: [...arr], hi: [i] }); if (arr[i] === goal) break; }
     } else {
@@ -282,6 +317,13 @@ const asValues = (id, v) => {
   const title = String(base.title ?? "").trim() || VISUALIZERS.find((d) => d.id === id)?.name || "Visualizer";
   return { ...base, title };
 };
+export function plotRange(v = {}) {
+  let xmin = numToken(v.xmin), xmax = numToken(v.xmax);
+  if (!Number.isFinite(xmin)) xmin = -6.28;
+  if (!Number.isFinite(xmax)) xmax = 6.28;
+  if (!(xmax > xmin)) { xmin = -6.28; xmax = 6.28; }
+  return [xmin, xmax];
+}
 export function snippetFor(id, v = {}) {
   v = asValues(id, v);
   const t = attr(v.title);
@@ -289,13 +331,13 @@ export function snippetFor(id, v = {}) {
   switch (id) {
     case "chart": return `<Chart type="${CHART_TYPES.includes(v.type) ? v.type : "bar"}" title="${t}" data="${attr(v.data)}"${unit} />`;
     case "graph": return `<Graph title="${t}" nodes="${attr(v.nodes)}" edges="${attr(String(v.edges ?? "").replace(/->/g, "-"))}" />`;
-    case "function-plot": return `<FunctionPlot title="${t}" expr="${attr(v.expr)}" xmin="${attr(v.xmin)}" xmax="${attr(v.xmax)}" />`;
+    case "function-plot": { const [xmin, xmax] = plotRange(v); return `<FunctionPlot title="${t}" expr="${attr(v.expr)}" xmin="${xmin}" xmax="${xmax}" />`; }
     case "algorithm": {
       const type = canonicalAlgorithm(v);
-      const target = type.includes("search") && String(v.target ?? "").trim() !== "" ? ` target="${attr(v.target)}"` : "";
+      const target = type.includes("search") && Number.isFinite(numToken(v.target)) ? ` target="${attr(String(v.target).trim())}"` : "";
       return `<Algorithm title="${t}" type="${type}" data="${attr(v.data ?? v.values)}"${target} />`;
     }
-    case "playground": return `<Playground title="${t}" lang="${["js", "html", "css"].includes(v.lang) ? v.lang : "js"}">\n${String(v.code ?? v.children ?? "").slice(0, 2000)}\n</Playground>`;
+    case "playground": return `<Playground title="${t}" lang="${["js", "html", "css"].includes(v.lang) ? v.lang : "js"}">\n${String(v.code ?? v.children ?? "").slice(0, 2000).replace(/<\/(playground)/gi, "<\\/$1")}\n</Playground>`;
     case "heatmap": {
       // Legacy row matrix expands to canonical Label:value cells (values kept).
       const data = String(v.data ?? "").includes(";")
@@ -373,7 +415,15 @@ export function normalizeVizSettings(raw) {
     for (const ch of `${name}\n${url}`) hash = ((hash * 31) + ch.codePointAt(0)) >>> 0;
     return { id: `custom-${slug(name)}-${hash.toString(36)}`, legacyId: `custom-${i}-${slug(name)}`, name, category: "external", blurb: cleanText(item.blurb, 120) || "Your saved visualizer.", url, embed: item.embed === true || item.embed === url ? url : null, custom: true };
   }).filter(Boolean);
-  const customExternal = clampList(customRaw, 24).map(({ legacyId, ...rest }) => rest);
+  // Adding the same name+link twice minted two entries with one id:
+  // hide/delete then hit both and list keys collided. Keep one, embed wins.
+  const deduped = [];
+  for (const c of customRaw) {
+    const prev = deduped.find((d) => d.id === c.id);
+    if (!prev) deduped.push(c);
+    else if (!prev.embed && c.embed) prev.embed = c.embed;
+  }
+  const customExternal = clampList(deduped, 24).map(({ legacyId, ...rest }) => rest);
   const legacyHidden = new Map(customRaw.map((c) => [c.legacyId, c.id]));
   const hiddenExternal = [...new Set((Array.isArray(s.hiddenExternal) ? s.hiddenExternal : [])
     .map((id) => legacyHidden.get(id) ?? id)
@@ -393,6 +443,11 @@ export function orderedVisualizers(settings) {
 export function valuesFor(def, settings) {
   const override = settings?.overrides?.[def.id] ?? {};
   const v = { ...def.sample, ...override };
+  // Stored junk/legacy type or lang must not leave the edit select blank
+  // while the preview silently uses the fallback.
+  if (def.id === "chart" && !CHART_TYPES.includes(v.type)) v.type = "bar";
+  if (def.id === "algorithm") v.type = canonicalAlgorithm(v);
+  if (def.id === "playground" && !["js", "html", "css"].includes(v.lang)) v.lang = "js";
   // Legacy slice-D overrides migrate to canonical keys on read (kept working).
   if (def.id === "algorithm") {
     if (override.type === undefined && override.algorithm !== undefined) v.type = canonicalAlgorithm(override);
@@ -416,7 +471,7 @@ export function matchesQuery(haystack, query) {
   const q = String(query ?? "").trim().toLowerCase();
   if (!q) return true;
   const h = String(haystack ?? "").toLowerCase();
-  return q.split(/\s+/).every((word) => { const bare = word.replace(/[^a-z0-9]/g, ""); return h.includes(word) || (bare !== "" && h.replace(/[^a-z0-9]/g, "").includes(bare)); });
+  return q.split(/\s+/).every((word) => { const bare = word.replace(/[^a-z0-9]/g, ""); return h.includes(word) || (bare.length >= 3 && h.replace(/[^a-z0-9]/g, "").includes(bare)); });
 }
 export function filterVisualizers(query, category) {
   return VISUALIZERS.filter((v) => (category === "all" || v.category === category) && matchesQuery(`${v.name} ${v.blurb} ${v.category}`, query));
@@ -431,6 +486,12 @@ const W = 320, H = 180, PAD = 28;
 const svgWrap = (label, body) => `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}" style="width:100%;height:auto;display:block">${body}</svg>`;
 const emptySvg = (label) => svgWrap(label, `<text x="160" y="94" text-anchor="middle" font-size="13" fill="currentColor" opacity=".65">Add data to preview</text>`);
 const axis = `<line x1="${PAD}" y1="${H - PAD}" x2="${W - 10}" y2="${H - PAD}" stroke="currentColor" opacity=".35"/><line x1="${PAD}" y1="10" x2="${PAD}" y2="${H - PAD}" stroke="currentColor" opacity=".35"/>`;
+const fmtNum = (value) => {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "";
+  if (n !== 0 && (Math.abs(n) >= 1e7 || Math.abs(n) < 0.001)) return n.toExponential(1).replace("e+", "e");
+  return String(Math.round(n * 1000) / 1000);
+};
 const labelText = (x, y, text, anchor = "middle") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="${anchor}" font-size="10" fill="currentColor" opacity=".8">${esc(text)}</text>`;
 
 function chartSvg(v) {
@@ -439,10 +500,11 @@ function chartSvg(v) {
   const type = CHART_TYPES.includes(v.type) ? v.type : "bar";
   const iw = W - PAD - 14, ih = H - PAD - 16;
   if (type === "pie" || type === "donut") {
-    const total = pairs.reduce((s, p) => s + Math.abs(p.value), 0) || 1;
+    const scale = Math.max(...pairs.map((p) => Math.abs(p.value)), 0) || 1;
+    const total = pairs.reduce((s, p) => s + Math.abs(p.value) / scale, 0) || 1;
     let angle = -Math.PI / 2, body = "";
     pairs.forEach((p, i) => {
-      const sweep = (Math.abs(p.value) / total) * Math.PI * 2;
+      const sweep = ((Math.abs(p.value) / scale) / total) * Math.PI * 2;
       const x1 = 110 + 62 * Math.cos(angle), y1 = 90 + 62 * Math.sin(angle);
       const ix1 = 110 + 34 * Math.cos(angle), iy1 = 90 + 34 * Math.sin(angle);
       angle += sweep;
@@ -461,26 +523,29 @@ function chartSvg(v) {
     });
     const shown = pairs.length <= 8 ? pairs : pairs.slice(0, 7);
     shown.forEach((p, i) => {
-      body += `<rect x="196" y="${28 + i * 18}" width="10" height="10" rx="2" fill="${PALETTE[i % 8]}"/>` + labelText(212, 37 + i * 18, `${p.label} ${p.value}`, "start");
+      body += `<rect x="196" y="${28 + i * 18}" width="10" height="10" rx="2" fill="${PALETTE[i % 8]}"/>` + labelText(212, 37 + i * 18, `${p.label.slice(0, 12)} ${fmtNum(p.value)}`, "start");
     });
     if (pairs.length > 8) body += labelText(212, 37 + 7 * 18, `+${pairs.length - 7} more`, "start");
     return svgWrap(`${v.title}: ${pairs.map((p) => `${p.label} ${p.value}`).join(", ")}`, body);
   }
   // Signed scale: negatives hang below the zero line, never drawn positive.
-  const vMax = Math.max(...pairs.map((p) => p.value), 0);
-  const vMin = Math.min(...pairs.map((p) => p.value), 0);
+  const rawMax = Math.max(...pairs.map((p) => p.value), 0);
+  const rawMin = Math.min(...pairs.map((p) => p.value), 0);
+  const scale = Math.max(Math.abs(rawMax), Math.abs(rawMin)) || 1;
+  const vMax = rawMax / scale, vMin = rawMin / scale;
   const vRange = vMax - vMin || 1;
-  const yFor = (value) => 16 + ((vMax - value) / vRange) * ih;
+  const yFor = (value) => 16 + ((vMax - value / scale) / vRange) * ih;
   const zeroLine = vMin < 0 ? `<line x1="${PAD}" y1="${yFor(0).toFixed(1)}" x2="${W - 10}" y2="${yFor(0).toFixed(1)}" stroke="currentColor" opacity=".45"/>` : "";
   if (type === "scatter") {
     // Label:value sample data has text labels: x falls back to the
     // point index (numeric labels keep their value), never NaN cx.
     const xOf = (p, i) => { const n = numToken(p.label); return Number.isFinite(n) ? n : i; };
     const xs = pairs.map(xOf);
-    let xMax = Math.max(...xs), xMin = Math.min(...xs);
-    if (!(xMax > xMin)) { xMax += 1; xMin -= 1; }
+    const xScale = Math.max(...xs.map(Math.abs), 1);
+    let xMax = Math.max(...xs) / xScale, xMin = Math.min(...xs) / xScale;
+    if (!(xMax > xMin)) { xMax += 1 / xScale; xMin -= 1 / xScale; }
     const body = axis + zeroLine + pairs.map((p, i) => {
-      const cx = PAD + ((xOf(p, i) - xMin) / (xMax - xMin)) * iw;
+      const cx = PAD + ((xOf(p, i) / xScale - xMin) / (xMax - xMin)) * iw;
       const cy = yFor(p.value);
       return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${PALETTE[i % 8]}"><title>${esc(p.label)}: ${p.value}</title></circle>`;
     }).join("");
@@ -500,7 +565,9 @@ function chartSvg(v) {
     body += `<polyline points="${line}" fill="none" stroke="${PALETTE[0]}" stroke-width="2.5" stroke-linejoin="round"/>`;
     body += pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="${PALETTE[i % 8]}"><title>${esc(pairs[i].label)}: ${pairs[i].value}</title></circle>`).join("");
   }
-  body += pairs.map((p, i) => labelText(pts[i][0], H - PAD + 15, p.label)).join("");
+  const labelEvery = Math.max(1, Math.ceil(30 / step));
+  body += pairs.map((p, i) => i % labelEvery === 0
+    ? labelText(pts[i][0], H - PAD + 15, p.label.slice(0, Math.max(4, Math.floor((step * labelEvery) / 6)))) : "").join("");
   return svgWrap(`${v.title}: ${pairs.map((p) => `${p.label} ${p.value}`).join(", ")}`, body);
 }
 
@@ -525,8 +592,7 @@ function graphSvg(v) {
 }
 
 function functionSvg(v) {
-  let xmin = num(v.xmin, -6.28), xmax = num(v.xmax, 6.28);
-  if (!(xmax > xmin)) { xmin = -6.28; xmax = 6.28; }
+  const [xmin, xmax] = plotRange(v);
   const pts = [];
   for (let i = 0; i <= 96; i++) {
     const x = xmin + ((xmax - xmin) * i) / 96;
@@ -535,16 +601,24 @@ function functionSvg(v) {
   }
   const ys = pts.map((p) => p[1]).filter((y) => y !== null);
   if (!ys.length) return emptySvg(`${v.title}: check the expression`);
-  let ymin = Math.min(...ys, 0), ymax = Math.max(...ys, 0);
+  // Asymptotes (tan) used to flatten the whole plot to their extremes:
+  // frame on the middle 96% of samples, clamp the spikes.
+  const sorted = [...ys].sort((a, b) => a - b);
+  let ymin = sorted[Math.floor(sorted.length * 0.02)], ymax = sorted[Math.ceil(sorted.length * 0.98) - 1];
+  if (ymin > 0 && sorted[0] <= 0) ymin = Math.min(ymin, 0);
+  if (ymax < 0 && sorted[sorted.length - 1] >= 0) ymax = Math.max(ymax, 0);
+  if (!(ymax - ymin > 1e-9)) { ymin = Math.min(...ys, 0); ymax = Math.max(...ys, 0); }
   if (ymax - ymin < 1e-9) { ymax += 1; ymin -= 1; }
   const iw = W - PAD - 14, ih = H - PAD - 16;
   const sx = (x) => PAD + ((x - xmin) / (xmax - xmin)) * iw;
   const sy = (y) => 10 + (1 - (y - ymin) / (ymax - ymin)) * ih;
-  let d = "", pen = false;
+  let d = "", pen = false, prevY = null;
   for (const [x, y] of pts) {
-    if (y === null) { pen = false; continue; }
+    if (y === null) { pen = false; prevY = null; continue; }
+    // Break at discontinuities instead of drawing a fake vertical wall.
+    if (pen && prevY !== null && Math.abs(y - prevY) > (ymax - ymin) * 2) pen = false;
     d += `${pen ? "L" : "M"}${sx(x).toFixed(1)} ${sy(Math.max(ymin, Math.min(ymax, y))).toFixed(1)} `;
-    pen = true;
+    pen = true; prevY = y;
   }
   const zeroY = ymin < 0 && ymax > 0 ? `<line x1="${PAD}" y1="${sy(0).toFixed(1)}" x2="${W - 10}" y2="${sy(0).toFixed(1)}" stroke="currentColor" opacity=".3"/>` : "";
   const zeroX = xmin < 0 && xmax > 0 ? `<line x1="${sx(0).toFixed(1)}" y1="10" x2="${sx(0).toFixed(1)}" y2="${H - PAD}" stroke="currentColor" opacity=".3"/>` : "";
@@ -557,14 +631,16 @@ function algorithmSvg(v, stepIndex = -1) {
   const steps = sortSteps(values, canonicalAlgorithm(v), v.target);
   const idx = stepIndex < 0 ? steps.length - 1 : Math.min(stepIndex, steps.length - 1);
   const { arr, hi } = steps[idx];
-  const vMax = Math.max(...arr, 0), vMin = Math.min(...arr, 0), vRange = vMax - vMin || 1;
+  const rawMax = Math.max(...arr, 0), rawMin = Math.min(...arr, 0);
+  const scale = Math.max(Math.abs(rawMax), Math.abs(rawMin)) || 1;
+  const vMax = rawMax / scale, vMin = rawMin / scale, vRange = vMax - vMin || 1;
   const iw = W - PAD - 14, ih = H - PAD - 30, step = iw / arr.length;
-  const yFor = (value) => 30 + ((vMax - value) / vRange) * ih;
+  const yFor = (value) => 30 + ((vMax - value / scale) / vRange) * ih;
   const zero = vMin < 0 ? `<line x1="${PAD}" y1="${yFor(0).toFixed(1)}" x2="${W - 10}" y2="${yFor(0).toFixed(1)}" stroke="currentColor" opacity=".45"/>` : "";
   const body = axis + zero + arr.map((value, i) => {
     const top = Math.min(yFor(value), yFor(0)), h = Math.abs(yFor(0) - yFor(value));
-    return `<rect x="${(PAD + step * i + 3).toFixed(1)}" y="${top.toFixed(1)}" width="${Math.max(step - 6, 4).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${hi.includes(i) ? PALETTE[4] : PALETTE[0]}" opacity=".9"/>` + labelText(PAD + step * (i + 0.5), H - PAD + 15, String(value));
-  }).join("") + labelText(160, 18, `${canonicalAlgorithm(v)}${String(v.target ?? "").trim() !== "" && canonicalAlgorithm(v).includes("search") ? ` target ${v.target}` : ""} · step ${idx} / ${steps.length - 1}`);
+    return `<rect x="${(PAD + step * i + 3).toFixed(1)}" y="${top.toFixed(1)}" width="${Math.max(step - 6, 4).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${hi.includes(i) ? PALETTE[4] : PALETTE[0]}" opacity=".9"/>` + labelText(PAD + step * (i + 0.5), H - PAD + 15, fmtNum(value));
+  }).join("") + labelText(160, 18, `${canonicalAlgorithm(v)}${Number.isFinite(numToken(v.target)) && canonicalAlgorithm(v).includes("search") ? ` target ${String(v.target).trim()}` : ""} · step ${idx} / ${steps.length - 1}`);
   return svgWrap(`${v.title}: ${arr.join(", ")}`, body);
 }
 
@@ -577,8 +653,8 @@ function heatmapSvg(v) {
     const cw = Math.min(52, (W - 24) / rows.length);
     rows.forEach((row, i) => {
       const x = 12 + i * cw, cell = row.cells[0];
-      body += `<rect x="${x.toFixed(1)}" y="52" width="${(cw - 5).toFixed(1)}" height="56" rx="6" fill="${PALETTE[0]}" opacity="${(0.14 + 0.82 * (Math.abs(cell) / max)).toFixed(2)}"><title>${esc(row.label)}: ${cell}${esc(v.unit ? ` ${v.unit}` : "")}</title></rect>`;
-      body += `<text x="${(x + cw / 2 - 2).toFixed(1)}" y="84" text-anchor="middle" font-size="13" font-weight="650" fill="currentColor">${cell}</text>`;
+      body += `<rect x="${x.toFixed(1)}" y="52" width="${(cw - 5).toFixed(1)}" height="56" rx="6" fill="${cell < 0 ? PALETTE[4] : PALETTE[0]}" opacity="${(0.14 + 0.82 * (Math.abs(cell) / max)).toFixed(2)}"><title>${esc(row.label)}: ${cell}${esc(v.unit ? ` ${v.unit}` : "")}</title></rect>`;
+      body += `<text x="${(x + cw / 2 - 2).toFixed(1)}" y="84" text-anchor="middle" font-size="13" font-weight="650" fill="currentColor">${fmtNum(cell)}</text>`;
       body += labelText(x + cw / 2 - 2, 128, row.label);
     });
     if (v.unit) body += labelText(160, 152, v.unit);
@@ -589,34 +665,32 @@ function heatmapSvg(v) {
   rows.forEach((row, r) => {
     body += labelText(62, 34 + r * ch + ch / 2, row.label, "end");
     row.cells.forEach((cell, c) => {
-      body += `<rect x="${(70 + c * cw).toFixed(1)}" y="${(26 + r * ch).toFixed(1)}" width="${(cw - 4).toFixed(1)}" height="${(ch - 4).toFixed(1)}" rx="4" fill="${PALETTE[0]}" opacity="${(0.14 + 0.82 * (Math.abs(cell) / max)).toFixed(2)}"><title>${esc(row.label)}: ${cell}</title></rect>`;
-      body += `<text x="${(70 + c * cw + cw / 2 - 2).toFixed(1)}" y="${(26 + r * ch + ch / 2 + 1).toFixed(1)}" text-anchor="middle" font-size="10" fill="currentColor">${cell}</text>`;
+      body += `<rect x="${(70 + c * cw).toFixed(1)}" y="${(26 + r * ch).toFixed(1)}" width="${(cw - 4).toFixed(1)}" height="${(ch - 4).toFixed(1)}" rx="4" fill="${cell < 0 ? PALETTE[4] : PALETTE[0]}" opacity="${(0.14 + 0.82 * (Math.abs(cell) / max)).toFixed(2)}"><title>${esc(row.label)}: ${cell}</title></rect>`;
+      body += `<text x="${(70 + c * cw + cw / 2 - 2).toFixed(1)}" y="${(26 + r * ch + ch / 2 + 1).toFixed(1)}" text-anchor="middle" font-size="10" fill="currentColor">${fmtNum(cell)}</text>`;
     });
   });
   return svgWrap(`${v.title} heatmap`, body);
 }
 
 function treeSvg(v) {
-  const { children, roots } = parseTree(v.children ?? v.data);
-  if (!roots.length) return emptySvg(v.title || "Tree");
+  const { tree } = parseTree(v.children ?? v.data);
+  if (!tree.length) return emptySvg(v.title || "Tree");
   const levels = [];
-  const seen = new Set();
-  let frontier = roots.filter((r) => !seen.has(r));
+  let frontier = tree.slice(0, 10);
   while (frontier.length && levels.length < 5) {
-    frontier.forEach((n) => seen.add(n));
-    levels.push(frontier.slice(0, 10));
-    frontier = [...new Set(frontier.flatMap((n) => children.get(n) ?? []))].filter((n) => !seen.has(n));
+    levels.push(frontier);
+    frontier = frontier.flatMap((n) => n.children).slice(0, 10);
   }
   const pos = new Map();
-  levels.forEach((level, li) => level.forEach((name, i) => pos.set(name, [((i + 1) * W) / (level.length + 1), 30 + li * ((H - 52) / Math.max(levels.length - 1, 1)) ])));
+  levels.forEach((level, li) => level.forEach((node, i) => pos.set(node, [((i + 1) * W) / (level.length + 1), 30 + li * ((H - 52) / Math.max(levels.length - 1, 1)) ])));
   let body = "";
-  for (const [parent, kids] of children) for (const kid of kids) {
-    if (!pos.has(parent) || !pos.has(kid)) continue;
-    const [x1, y1] = pos.get(parent), [x2, y2] = pos.get(kid);
+  for (const level of levels) for (const node of level) for (const kid of node.children) {
+    if (!pos.has(node) || !pos.has(kid)) continue;
+    const [x1, y1] = pos.get(node), [x2, y2] = pos.get(kid);
     body += `<path d="M${x1.toFixed(1)} ${(y1 + 11).toFixed(1)} C ${x1.toFixed(1)} ${(y1 + 26).toFixed(1)}, ${x2.toFixed(1)} ${(y2 - 26).toFixed(1)}, ${x2.toFixed(1)} ${(y2 - 11).toFixed(1)}" fill="none" stroke="currentColor" opacity=".4"/>`;
   }
-  body += [...pos.entries()].map(([name, [x, y]], i) =>
-    `<rect x="${(x - 34).toFixed(1)}" y="${(y - 11).toFixed(1)}" width="68" height="22" rx="11" fill="${PALETTE[i % 8]}" opacity=".88"/><text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="650" fill="#0b1512">${esc(name.slice(0, 11))}</text>`).join("");
+  body += [...pos.entries()].map(([node, [x, y]], i) =>
+    `<rect x="${(x - 34).toFixed(1)}" y="${(y - 11).toFixed(1)}" width="68" height="22" rx="11" fill="${PALETTE[i % 8]}" opacity=".88"/><text x="${x.toFixed(1)}" y="${(y + 3.5).toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="650" fill="#0b1512">${esc(node.name.slice(0, 11))}</text>`).join("");
   return svgWrap(`${v.title} tree`, body);
 }
 
@@ -624,9 +698,11 @@ function statsSvg(v) {
   const pairs = parsePairs(v.data).slice(0, 4);
   if (!pairs.length) return emptySvg(v.title || "Stats");
   const step = W / pairs.length;
-  const body = pairs.map((p, i) =>
-    `<text x="${(step * (i + 0.5)).toFixed(1)}" y="88" text-anchor="middle" font-size="30" font-weight="750" fill="${PALETTE[i % 8]}">${esc(String(p.value))}${esc(v.unit ?? "")}</text>` +
-    labelText(step * (i + 0.5), 114, p.label)).join("");
+  const body = pairs.map((p, i) => {
+    const text = `${fmtNum(p.value)}${v.unit ?? ""}`;
+    const size = Math.max(11, Math.min(30, Math.floor(step / Math.max(text.length * 0.62, 1))));
+    return `<text x="${(step * (i + 0.5)).toFixed(1)}" y="88" text-anchor="middle" font-size="${size}" font-weight="750" fill="${PALETTE[i % 8]}">${esc(text)}</text>` + labelText(step * (i + 0.5), 114, p.label.slice(0, 16)); })
+    .join("");
   return svgWrap(`${v.title}: ${pairs.map((p) => `${p.label} ${p.value}`).join(", ")}`, body);
 }
 
@@ -651,17 +727,25 @@ function compareSvg(v) {
   const rh = Math.min(38, (H - 44) / rows.length);
   let body = `<rect x="96" y="10" width="10" height="10" rx="2" fill="${PALETTE[3]}"/>` + labelText(112, 19, left, "start")
     + `<rect x="176" y="10" width="10" height="10" rx="2" fill="${PALETTE[0]}"/>` + labelText(192, 19, right, "start");
+  const zeroX = 200, maxW = 96;
+  body += `<line x1="${zeroX}" y1="26" x2="${zeroX}" y2="${(34 + rows.length * rh).toFixed(1)}" stroke="currentColor" opacity=".4"/>`;
   rows.forEach((row, i) => {
     const y = 34 + i * rh;
-    body += labelText(88, y + rh / 2, row.label, "end");
-    body += `<rect x="96" y="${y.toFixed(1)}" width="${((Math.abs(row.left) / max) * 200).toFixed(1)}" height="${(rh / 2 - 3).toFixed(1)}" rx="3" fill="${PALETTE[3]}" opacity=".9"><title>${esc(left)}: ${row.left}</title></rect>`;
-    body += `<rect x="96" y="${(y + rh / 2).toFixed(1)}" width="${((Math.abs(row.right) / max) * 200).toFixed(1)}" height="${(rh / 2 - 3).toFixed(1)}" rx="3" fill="${PALETTE[0]}" opacity=".9"><title>${esc(right)}: ${row.right}</title></rect>`;
+    body += labelText(88, y + rh / 2, row.label.slice(0, 14), "end");
+    // Signed: negatives grow left of the zero line, never as positives.
+    const bar = (value, yy, fill, name) => {
+      const w = (Math.abs(value) / max) * maxW;
+      const x = value < 0 ? zeroX - w : zeroX;
+      return `<rect x="${x.toFixed(1)}" y="${yy.toFixed(1)}" width="${w.toFixed(1)}" height="${(rh / 2 - 3).toFixed(1)}" rx="3" fill="${fill}" opacity=".9"><title>${esc(name)}: ${value}</title></rect>`;
+    };
+    body += bar(row.left, y, PALETTE[3], left);
+    body += bar(row.right, y + rh / 2, PALETTE[0], right);
   });
   return svgWrap(`${v.title}: ${left} vs ${right}`, body);
 }
 
 function playgroundSvg(v) {
-  const lines = String(v.code ?? "").split("\n").slice(0, 7);
+  const lines = String(v.code ?? v.children ?? "").split("\n").slice(0, 7);
   const body = `<rect x="14" y="14" width="292" height="152" rx="12" fill="currentColor" opacity=".07"/>`
     + `<circle cx="34" cy="34" r="5" fill="${PALETTE[4]}"/><circle cx="52" cy="34" r="5" fill="${PALETTE[2]}"/><circle cx="70" cy="34" r="5" fill="${PALETTE[0]}"/>`
     + labelText(286, 38, v.lang || "js", "end")
@@ -690,14 +774,14 @@ export function dataSummary(id, v = {}) {
   switch (id) {
     case "chart": case "stats": return parsePairs(v.data).map((p) => `${p.label}: ${p.value}`).join(", ");
     case "graph": { const g = parseGraph(v.nodes, v.edges); return `Nodes ${g.names.join(", ")}; edges ${g.links.map((l) => `${l.a}${l.directed ? "->" : "-"}${l.b}`).join(", ")}`; }
-    case "function-plot": return `f(x) = ${v.expr ?? ""} from ${v.xmin ?? ""} to ${v.xmax ?? ""}`;
-    case "algorithm": return `${canonicalAlgorithm(v)}: ${parseNumbers(v.data ?? v.values).join(", ")}${String(v.target ?? "").trim() !== "" ? ` (target ${v.target})` : ""}`;
-    case "playground": return `${v.lang || "js"} snippet, ${String(v.code ?? "").split("\n").length} lines`;
+    case "function-plot": { const [xmin, xmax] = plotRange(v); return `f(x) = ${v.expr ?? ""} from ${xmin} to ${xmax}`; }
+    case "algorithm": return `${canonicalAlgorithm(v)}: ${parseNumbers(v.data ?? v.values).join(", ")}${Number.isFinite(numToken(v.target)) ? ` (target ${String(v.target).trim()})` : ""}`;
+    case "playground": return `${["js", "html", "css"].includes(v.lang) ? v.lang : "js"} snippet, ${String(v.code ?? v.children ?? "").split("\n").length} lines`;
     case "heatmap": return parseHeatmap(v.data).map((r) => `${r.label}: ${r.cells.join(", ")}`).join("; ") + (v.unit ? ` ${v.unit}` : "");
     case "tree": return String(v.children ?? (v.data ? treeToLines(v.data) : "")).replace(/\n/g, " · ");
     case "compare": return v.before || v.after
       ? `${v.beforeLabel ?? v.left ?? "Before"}: ${v.before ?? ""} vs ${v.afterLabel ?? v.right ?? "After"}: ${v.after ?? ""}`
-      : parseCompare(v.data).map((r) => `${r.label} ${v.beforeLabel ?? v.left} ${r.left} vs ${v.afterLabel ?? v.right} ${r.right}`).join(", ");
+      : parseCompare(v.data).map((r) => `${r.label} ${v.beforeLabel ?? v.left ?? "Left"} ${r.left} vs ${v.afterLabel ?? v.right ?? "Right"} ${r.right}`).join(", ");
     default: return "";
   }
 }
