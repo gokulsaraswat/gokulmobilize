@@ -134,3 +134,24 @@ test('regression: strict external urls, stable custom ids, hyphen graph, junk qu
   assert.match(ui, /&quot;/, 'copy-embed title escaped');
   assert.match(ui, /--viz-bg:var\(--background/, 'donut/compare contrast on page bg');
 });
+
+test('regression: scatter sample labels, cleared data, cleared title', () => {
+  const scatter = viz.renderSvg('chart', { title: 'Scores', type: 'scatter', data: 'Java:80,Spring:90,Kafka:65' });
+  assert.ok(!scatter.includes('NaN'), 'text labels plot by index, never NaN cx');
+  assert.equal((scatter.match(/<circle/g) || []).length, 3);
+  assert.deepEqual(viz.parseNumbers(''), []);
+  assert.deepEqual(viz.parseNumbers('5,,0x10,Infinity,3'), [5, 3]);
+  assert.deepEqual(viz.parsePairs('A:,B:2'), [{ label: 'B', value: 2 }]);
+  assert.deepEqual(viz.parseHeatmap('Mon:;Tue:3').map((r) => r.label), ['Tue']);
+  assert.deepEqual(viz.parseCompare('Speed::3'), []);
+  for (const id of viz.VISUALIZERS.map((d) => d.id)) {
+    assert.ok(!/undefined|NaN/.test(viz.renderSvg(id, { title: '' })), `${id} cleared title`);
+    assert.ok(!/undefined|NaN/.test(viz.renderSvg(id, null)), `${id} null values`);
+    assert.ok(!/undefined/.test(viz.snippetFor(id, null)), `${id} null snippet`);
+    assert.ok(!/undefined/.test(viz.dataSummary(id, null)), `${id} null summary`);
+  }
+  assert.match(viz.snippetFor('chart', { title: '', data: 'A:1' }), /title="Chart"/);
+  const ui = read('./visualizers-ui.js');
+  assert.match(ui, /viz-summary/, 'edit refreshes summary in place');
+  assert.match(ui, /range\.max/, 'edit refreshes algorithm step range');
+});

@@ -166,9 +166,20 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
       const setValue = (key, value) => {
         settings = normalizeVizSettings({ ...settings, overrides: { ...settings.overrides, [def.id]: { ...settings.overrides[def.id], [key]: value } } });
         try { localStorage.setItem(storageKey, JSON.stringify(settings)); } catch { /* shown anyway */ }
-        preview.innerHTML = renderSvg(def.id, valuesFor(def, settings), steps[def.id] ?? -1);
-        head.firstChild.textContent = `${def.name} · ${valuesFor(def, settings).title}`;
-        form.querySelector("pre").textContent = snippetFor(def.id, valuesFor(def, settings));
+        const next = valuesFor(def, settings);
+        preview.innerHTML = renderSvg(def.id, next, steps[def.id] ?? -1);
+        head.firstChild.textContent = `${def.name} · ${next.title}`;
+        form.querySelector("pre").textContent = snippetFor(def.id, next);
+        const summary = section.querySelector(".viz-summary");
+        if (summary) summary.textContent = dataSummary(def.id, next);
+        const range = section.querySelector(".viz-step input");
+        if (range && def.id === "algorithm") {
+          const total = sortSteps(parseNumbers(next.data ?? next.values), next.type ?? next.algorithm, next.target).length - 1;
+          range.max = String(Math.max(total, 0));
+          if (Number(range.value) > total) { range.value = String(Math.max(total, 0)); steps[def.id] = Number(range.value); }
+          const count = range.parentElement?.querySelector("span");
+          if (count) count.textContent = `${range.value}/${Math.max(total, 0)}`;
+        }
       };
       const selectField = (label, key, options) => {
         const wrap = el("label", "", label);

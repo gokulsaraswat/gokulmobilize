@@ -77,17 +77,24 @@ const attr = (s) => String(s ?? "").replace(/\s+/g, " ").trim().replace(/&/g, "&
 const num = (v, fallback = 0) => { const n = Number(v); return Number.isFinite(n) ? n : fallback; };
 const clampList = (arr, max) => arr.slice(0, max);
 
+// Strict numeric token (platform MDX parity): "" / "0x10" / "Infinity"
+// are not numbers — Number("")===0 used to draw a fake zero bar/cell
+// whenever a data field was cleared.
+const numToken = (token) => {
+  const text = String(token ?? "").trim();
+  return /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/.test(text) ? Number(text) : NaN;
+};
 export function parsePairs(data) {
   return clampList(String(data ?? "").split(",").map((part) => {
     const i = part.lastIndexOf(":");
     if (i < 0) return null;
     const label = part.slice(0, i).trim().slice(0, 40);
-    const value = Number(part.slice(i + 1).trim());
+    const value = numToken(part.slice(i + 1));
     return label && Number.isFinite(value) ? { label, value } : null;
   }).filter(Boolean), 24);
 }
 export function parseNumbers(data) {
-  return clampList(String(data ?? "").split(/[,\s]+/).map(Number).filter(Number.isFinite), 24);
+  return clampList(String(data ?? "").split(/[,\s]+/).map(numToken).filter(Number.isFinite), 24);
 }
 export function parseGraph(nodes, edges) {
   const names = [...new Set(clampList(String(nodes ?? "").split(",").map((s) => s.trim().slice(0, 24)).filter(Boolean), 16))];
@@ -114,7 +121,7 @@ export function parseHeatmap(data) {
     const i = row.indexOf(":");
     if (i < 0) return null;
     const label = row.slice(0, i).trim().slice(0, 24);
-    const cells = clampList(row.slice(i + 1).split(",").map(Number).filter(Number.isFinite), 16);
+    const cells = clampList(row.slice(i + 1).split(",").map(numToken).filter(Number.isFinite), 16);
     return label && cells.length ? { label, cells } : null;
   }).filter(Boolean), 12);
 }
@@ -168,7 +175,7 @@ export function parseCompare(data) {
   return clampList(String(data ?? "").split(",").map((part) => {
     const bits = part.split(":").map((s) => s.trim());
     if (bits.length !== 3 || !bits[0]) return null;
-    const left = Number(bits[1]), right = Number(bits[2]);
+    const left = numToken(bits[1]), right = numToken(bits[2]);
     return Number.isFinite(left) && Number.isFinite(right) ? { label: bits[0].slice(0, 32), left, right } : null;
   }).filter(Boolean), 12);
 }
@@ -270,7 +277,13 @@ export function sortSteps(values, algorithm = "bubble", target) {
 export const algorithmSteps = sortSteps;
 
 /* ---- MDX snippets (canonical props) ---- */
+const asValues = (id, v) => {
+  const base = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  const title = String(base.title ?? "").trim() || VISUALIZERS.find((d) => d.id === id)?.name || "Visualizer";
+  return { ...base, title };
+};
 export function snippetFor(id, v = {}) {
+  v = asValues(id, v);
   const t = attr(v.title);
   const unit = v.unit ? ` unit="${attr(v.unit)}"` : "";
   switch (id) {
@@ -305,7 +318,8 @@ export function snippetFor(id, v = {}) {
   }
 }
 export function externalSnippet(item) {
-  return `<Visualizer provider="${attr(item.id)}" url="${attr(item.url)}" title="${attr(item.name)}" />`;
+  const safe = item && typeof item === "object" ? item : {};
+  return `<Visualizer provider="${attr(safe.id)}" url="${attr(safe.url)}" title="${attr(safe.name)}" />`;
 }
 export function validExternalUrl(url) {
   try {
@@ -459,11 +473,14 @@ function chartSvg(v) {
   const yFor = (value) => 16 + ((vMax - value) / vRange) * ih;
   const zeroLine = vMin < 0 ? `<line x1="${PAD}" y1="${yFor(0).toFixed(1)}" x2="${W - 10}" y2="${yFor(0).toFixed(1)}" stroke="currentColor" opacity=".45"/>` : "";
   if (type === "scatter") {
-    const xs = pairs.map((p) => num(p.label, NaN)).filter(Number.isFinite);
+    // Label:value sample data has text labels: x falls back to the
+    // point index (numeric labels keep their value), never NaN cx.
+    const xOf = (p, i) => { const n = numToken(p.label); return Number.isFinite(n) ? n : i; };
+    const xs = pairs.map(xOf);
     let xMax = Math.max(...xs), xMin = Math.min(...xs);
     if (!(xMax > xMin)) { xMax += 1; xMin -= 1; }
     const body = axis + zeroLine + pairs.map((p, i) => {
-      const cx = PAD + ((num(p.label) - xMin) / (xMax - xMin)) * iw;
+      const cx = PAD + ((xOf(p, i) - xMin) / (xMax - xMin)) * iw;
       const cy = yFor(p.value);
       return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${PALETTE[i % 8]}"><title>${esc(p.label)}: ${p.value}</title></circle>`;
     }).join("");
@@ -653,6 +670,7 @@ function playgroundSvg(v) {
 }
 
 export function renderSvg(id, v = {}, stepIndex = -1) {
+  v = asValues(id, v);
   switch (id) {
     case "chart": return chartSvg(v);
     case "graph": return graphSvg(v);
@@ -668,10 +686,11 @@ export function renderSvg(id, v = {}, stepIndex = -1) {
 }
 
 export function dataSummary(id, v = {}) {
+  v = asValues(id, v);
   switch (id) {
     case "chart": case "stats": return parsePairs(v.data).map((p) => `${p.label}: ${p.value}`).join(", ");
     case "graph": { const g = parseGraph(v.nodes, v.edges); return `Nodes ${g.names.join(", ")}; edges ${g.links.map((l) => `${l.a}${l.directed ? "->" : "-"}${l.b}`).join(", ")}`; }
-    case "function-plot": return `f(x) = ${v.expr} from ${v.xmin} to ${v.xmax}`;
+    case "function-plot": return `f(x) = ${v.expr ?? ""} from ${v.xmin ?? ""} to ${v.xmax ?? ""}`;
     case "algorithm": return `${canonicalAlgorithm(v)}: ${parseNumbers(v.data ?? v.values).join(", ")}${String(v.target ?? "").trim() !== "" ? ` (target ${v.target})` : ""}`;
     case "playground": return `${v.lang || "js"} snippet, ${String(v.code ?? "").split("\n").length} lines`;
     case "heatmap": return parseHeatmap(v.data).map((r) => `${r.label}: ${r.cells.join(", ")}`).join("; ") + (v.unit ? ` ${v.unit}` : "");
