@@ -92,10 +92,18 @@ export function parseNumbers(data) {
 export function parseGraph(nodes, edges) {
   const names = [...new Set(clampList(String(nodes ?? "").split(",").map((s) => s.trim().slice(0, 24)).filter(Boolean), 16))];
   const links = clampList(String(edges ?? "").split(",").map((part) => {
-    const m = part.trim().match(/^(.+?)(->|-)(.+)$/);
-    if (!m) return null;
-    const a = m[1].trim(), b = m[3].trim();
-    return names.includes(a) && names.includes(b) && a !== b ? { a, b, directed: m[2] === "->" } : null;
+    const text = part.trim();
+    // Match against known names (longest first) so hyphenated node names
+    // like API-Server survive the canonical A-B edge form.
+    for (const a of [...names].sort((x, y) => y.length - x.length)) {
+      if (!text.startsWith(a)) continue;
+      const rest = text.slice(a.length).trimStart();
+      const sep = rest.startsWith("->") ? "->" : rest.startsWith("-") ? "-" : null;
+      if (!sep) continue;
+      const b = rest.slice(sep.length).trim();
+      if (names.includes(b) && a !== b) return { a, b, directed: sep === "->" };
+    }
+    return null;
   }).filter(Boolean), 40);
   return { names, links };
 }
@@ -237,7 +245,7 @@ export function sortSteps(values, algorithm = "bubble", target) {
         if (arr[mid] < goal) lo = mid + 1; else hi = mid - 1;
       }
     }
-    return steps.slice(0, 120);
+    return steps.slice(0, 240);
   }
   const steps = [{ arr: [...a], hi: [] }];
   const swap = (i, j) => { [a[i], a[j]] = [a[j], a[i]]; steps.push({ arr: [...a], hi: [i, j] }); };
@@ -257,7 +265,7 @@ export function sortSteps(values, algorithm = "bubble", target) {
   } else {
     for (let end = a.length - 1; end > 0; end--) for (let i = 0; i < end; i++) if (a[i] > a[i + 1]) swap(i, i + 1);
   }
-  return steps.slice(0, 120);
+  return steps.slice(0, 240);
 }
 export const algorithmSteps = sortSteps;
 
@@ -302,7 +310,23 @@ export function externalSnippet(item) {
 export function validExternalUrl(url) {
   try {
     const u = new URL(String(url ?? "").trim());
-    return u.protocol === "https:" && u.hostname.includes(".") && !/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(u.hostname) ? u.href : null;
+    if (u.protocol !== "https:" || u.username || u.password) return null;
+    const host = u.hostname.toLowerCase().replace(/\.$/, "");
+    if (!host.includes(".") || host.startsWith("[")) return null;
+    if (/(^|\.)(localhost|local|internal|home|lan|corp|invalid|test)$/.test(host)) return null;
+    const labels = host.split(".");
+    if (labels.some((l) => !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(l))) return null;
+    if (/^\d+$/.test(labels[labels.length - 1])) {
+      // IPv4 literal: public addresses only.
+      if (labels.length !== 4 || labels.some((l) => Number(l) > 255)) return null;
+      const [a, b] = labels.map(Number);
+      const priv = a === 0 || a === 10 || a === 127 || a >= 224
+        || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254)
+        || (a === 172 && b >= 16 && b <= 31) || (a === 192 && (b === 0 || b === 88 || b === 168))
+        || (a === 198 && (b === 18 || b === 19 || b === 51)) || (a === 203 && b === 0);
+      if (priv) return null;
+    }
+    return u.href;
   } catch { return null; }
 }
 
@@ -323,16 +347,26 @@ export function normalizeVizSettings(raw) {
       if (Object.keys(clean).length) overrides[id] = clean;
     }
   }
-  const customExternal = clampList((Array.isArray(s.customExternal) ? s.customExternal : []).map((item, i) => {
+  const slug = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24) || "tool";
+  const customRaw = (Array.isArray(s.customExternal) ? s.customExternal : []).map((item, i) => {
     if (!item || typeof item !== "object") return null;
     const url = validExternalUrl(item.url);
     const name = cleanText(item.name, 60).trim();
     if (!url || !name) return null;
-    return { id: `custom-${i}-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 24)}`, name, category: "external", blurb: cleanText(item.blurb, 120) || "Your saved visualizer.", url, embed: item.embed === true ? url : null, custom: true };
-  }).filter(Boolean), 24);
+    // Stable id from name+url: deleting an earlier entry must not rename
+    // the rest (index ids shifted, so hidden state landed on the wrong tool).
+    let hash = 0;
+    for (const ch of `${name}\n${url}`) hash = ((hash * 31) + ch.codePointAt(0)) >>> 0;
+    return { id: `custom-${slug(name)}-${hash.toString(36)}`, legacyId: `custom-${i}-${slug(name)}`, name, category: "external", blurb: cleanText(item.blurb, 120) || "Your saved visualizer.", url, embed: item.embed === true || item.embed === url ? url : null, custom: true };
+  }).filter(Boolean);
+  const customExternal = clampList(customRaw, 24).map(({ legacyId, ...rest }) => rest);
+  const legacyHidden = new Map(customRaw.map((c) => [c.legacyId, c.id]));
+  const hiddenExternal = [...new Set((Array.isArray(s.hiddenExternal) ? s.hiddenExternal : [])
+    .map((id) => legacyHidden.get(id) ?? id)
+    .filter((id) => extIds.has(id) || customExternal.some((c) => c.id === id)))];
   return {
     hidden: [...new Set((Array.isArray(s.hidden) ? s.hidden : []).filter((id) => ids.has(id)))],
-    hiddenExternal: [...new Set((Array.isArray(s.hiddenExternal) ? s.hiddenExternal : []).filter((id) => extIds.has(id) || String(id).startsWith("custom-")))],
+    hiddenExternal,
     overrides,
     customExternal,
     order: [...new Set((Array.isArray(s.order) ? s.order : []).filter((id) => ids.has(id)))],
@@ -368,7 +402,7 @@ export function matchesQuery(haystack, query) {
   const q = String(query ?? "").trim().toLowerCase();
   if (!q) return true;
   const h = String(haystack ?? "").toLowerCase();
-  return q.split(/\s+/).every((word) => h.includes(word) || h.replace(/[^a-z0-9]/g, "").includes(word.replace(/[^a-z0-9]/g, "")));
+  return q.split(/\s+/).every((word) => { const bare = word.replace(/[^a-z0-9]/g, ""); return h.includes(word) || (bare !== "" && h.replace(/[^a-z0-9]/g, "").includes(bare)); });
 }
 export function filterVisualizers(query, category) {
   return VISUALIZERS.filter((v) => (category === "all" || v.category === category) && matchesQuery(`${v.name} ${v.blurb} ${v.category}`, query));
@@ -389,7 +423,6 @@ function chartSvg(v) {
   const pairs = parsePairs(v.data);
   if (!pairs.length) return emptySvg(v.title || "Chart");
   const type = CHART_TYPES.includes(v.type) ? v.type : "bar";
-  const max = Math.max(...pairs.map((p) => Math.abs(p.value)), 1);
   const iw = W - PAD - 14, ih = H - PAD - 16;
   if (type === "pie" || type === "donut") {
     const total = pairs.reduce((s, p) => s + Math.abs(p.value), 0) || 1;
@@ -397,32 +430,56 @@ function chartSvg(v) {
     pairs.forEach((p, i) => {
       const sweep = (Math.abs(p.value) / total) * Math.PI * 2;
       const x1 = 110 + 62 * Math.cos(angle), y1 = 90 + 62 * Math.sin(angle);
+      const ix1 = 110 + 34 * Math.cos(angle), iy1 = 90 + 34 * Math.sin(angle);
       angle += sweep;
       const x2 = 110 + 62 * Math.cos(angle), y2 = 90 + 62 * Math.sin(angle);
-      body += `<path d="M110 90 L${x1.toFixed(1)} ${y1.toFixed(1)} A62 62 0 ${sweep > Math.PI ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${PALETTE[i % 8]}" opacity=".88"/>`;
-      body += `<rect x="196" y="${34 + i * 20}" width="10" height="10" rx="2" fill="${PALETTE[i % 8]}"/>` + labelText(212, 43 + i * 20, `${p.label} ${p.value}`, "start");
+      const ix2 = 110 + 34 * Math.cos(angle), iy2 = 90 + 34 * Math.sin(angle);
+      if (sweep >= Math.PI * 2 - 1e-9) {
+        // One slice = full circle (an arc back to its start draws nothing).
+        body += type === "donut"
+          ? `<circle cx="110" cy="90" r="48" fill="none" stroke="${PALETTE[i % 8]}" stroke-width="28" opacity=".88"/>`
+          : `<circle cx="110" cy="90" r="62" fill="${PALETTE[i % 8]}" opacity=".88"/>`;
+      } else if (type === "donut") {
+        body += `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} A62 62 0 ${sweep > Math.PI ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L${ix2.toFixed(1)} ${iy2.toFixed(1)} A34 34 0 ${sweep > Math.PI ? 1 : 0} 0 ${ix1.toFixed(1)} ${iy1.toFixed(1)} Z" fill="${PALETTE[i % 8]}" opacity=".88"/>`;
+      } else {
+        body += `<path d="M110 90 L${x1.toFixed(1)} ${y1.toFixed(1)} A62 62 0 ${sweep > Math.PI ? 1 : 0} 1 ${x2.toFixed(1)} ${y2.toFixed(1)} Z" fill="${PALETTE[i % 8]}" opacity=".88"/>`;
+      }
     });
-    if (type === "donut") body += `<circle cx="110" cy="90" r="34" fill="var(--viz-bg,transparent)"/><circle cx="110" cy="90" r="34" fill="none" stroke="currentColor" opacity=".15"/>`;
+    const shown = pairs.length <= 8 ? pairs : pairs.slice(0, 7);
+    shown.forEach((p, i) => {
+      body += `<rect x="196" y="${28 + i * 18}" width="10" height="10" rx="2" fill="${PALETTE[i % 8]}"/>` + labelText(212, 37 + i * 18, `${p.label} ${p.value}`, "start");
+    });
+    if (pairs.length > 8) body += labelText(212, 37 + 7 * 18, `+${pairs.length - 7} more`, "start");
     return svgWrap(`${v.title}: ${pairs.map((p) => `${p.label} ${p.value}`).join(", ")}`, body);
   }
+  // Signed scale: negatives hang below the zero line, never drawn positive.
+  const vMax = Math.max(...pairs.map((p) => p.value), 0);
+  const vMin = Math.min(...pairs.map((p) => p.value), 0);
+  const vRange = vMax - vMin || 1;
+  const yFor = (value) => 16 + ((vMax - value) / vRange) * ih;
+  const zeroLine = vMin < 0 ? `<line x1="${PAD}" y1="${yFor(0).toFixed(1)}" x2="${W - 10}" y2="${yFor(0).toFixed(1)}" stroke="currentColor" opacity=".45"/>` : "";
   if (type === "scatter") {
     const xs = pairs.map((p) => num(p.label, NaN)).filter(Number.isFinite);
-    const xMax = Math.max(...xs, 1), xMin = Math.min(...xs, 0);
-    const body = axis + pairs.map((p, i) => {
-      const cx = PAD + ((num(p.label) - xMin) / Math.max(xMax - xMin, 1)) * iw;
-      const cy = H - PAD - (Math.abs(p.value) / max) * ih;
+    let xMax = Math.max(...xs), xMin = Math.min(...xs);
+    if (!(xMax > xMin)) { xMax += 1; xMin -= 1; }
+    const body = axis + zeroLine + pairs.map((p, i) => {
+      const cx = PAD + ((num(p.label) - xMin) / (xMax - xMin)) * iw;
+      const cy = yFor(p.value);
       return `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="5" fill="${PALETTE[i % 8]}"><title>${esc(p.label)}: ${p.value}</title></circle>`;
     }).join("");
     return svgWrap(`${v.title} scatter`, body);
   }
   const step = iw / pairs.length;
-  const pts = pairs.map((p, i) => [PAD + step * (i + 0.5), H - PAD - (Math.abs(p.value) / max) * ih]);
-  let body = axis;
+  const pts = pairs.map((p, i) => [PAD + step * (i + 0.5), yFor(p.value)]);
+  let body = axis + zeroLine;
   if (type === "bar") {
-    body += pairs.map((p, i) => `<rect x="${(PAD + step * i + 4).toFixed(1)}" y="${pts[i][1].toFixed(1)}" width="${Math.max(step - 8, 4).toFixed(1)}" height="${(H - PAD - pts[i][1]).toFixed(1)}" rx="3" fill="${PALETTE[i % 8]}"><title>${esc(p.label)}: ${p.value}</title></rect>`).join("");
+    body += pairs.map((p, i) => {
+      const top = Math.min(pts[i][1], yFor(0)), height = Math.abs(yFor(0) - pts[i][1]);
+      return `<rect x="${(PAD + step * i + 4).toFixed(1)}" y="${top.toFixed(1)}" width="${Math.max(step - 8, 4).toFixed(1)}" height="${height.toFixed(1)}" rx="3" fill="${PALETTE[i % 8]}"><title>${esc(p.label)}: ${p.value}</title></rect>`;
+    }).join("");
   } else {
     const line = pts.map((p) => p.map((n) => n.toFixed(1)).join(",")).join(" ");
-    if (type === "area") body += `<polygon points="${PAD},${H - PAD} ${line} ${(PAD + iw).toFixed(1)},${H - PAD}" fill="${PALETTE[0]}" opacity=".28"/>`;
+    if (type === "area") body += `<polygon points="${PAD},${yFor(0).toFixed(1)} ${line} ${(PAD + iw).toFixed(1)},${yFor(0).toFixed(1)}" fill="${PALETTE[0]}" opacity=".28"/>`;
     body += `<polyline points="${line}" fill="none" stroke="${PALETTE[0]}" stroke-width="2.5" stroke-linejoin="round"/>`;
     body += pts.map((p, i) => `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3.5" fill="${PALETTE[i % 8]}"><title>${esc(pairs[i].label)}: ${pairs[i].value}</title></circle>`).join("");
   }
@@ -483,11 +540,13 @@ function algorithmSvg(v, stepIndex = -1) {
   const steps = sortSteps(values, canonicalAlgorithm(v), v.target);
   const idx = stepIndex < 0 ? steps.length - 1 : Math.min(stepIndex, steps.length - 1);
   const { arr, hi } = steps[idx];
-  const max = Math.max(...arr.map(Math.abs), 1);
+  const vMax = Math.max(...arr, 0), vMin = Math.min(...arr, 0), vRange = vMax - vMin || 1;
   const iw = W - PAD - 14, ih = H - PAD - 30, step = iw / arr.length;
-  const body = axis + arr.map((value, i) => {
-    const h = (Math.abs(value) / max) * ih;
-    return `<rect x="${(PAD + step * i + 3).toFixed(1)}" y="${(H - PAD - h).toFixed(1)}" width="${Math.max(step - 6, 4).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${hi.includes(i) ? PALETTE[4] : PALETTE[0]}" opacity=".9"/>` + labelText(PAD + step * (i + 0.5), H - PAD + 15, String(value));
+  const yFor = (value) => 30 + ((vMax - value) / vRange) * ih;
+  const zero = vMin < 0 ? `<line x1="${PAD}" y1="${yFor(0).toFixed(1)}" x2="${W - 10}" y2="${yFor(0).toFixed(1)}" stroke="currentColor" opacity=".45"/>` : "";
+  const body = axis + zero + arr.map((value, i) => {
+    const top = Math.min(yFor(value), yFor(0)), h = Math.abs(yFor(0) - yFor(value));
+    return `<rect x="${(PAD + step * i + 3).toFixed(1)}" y="${top.toFixed(1)}" width="${Math.max(step - 6, 4).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${hi.includes(i) ? PALETTE[4] : PALETTE[0]}" opacity=".9"/>` + labelText(PAD + step * (i + 0.5), H - PAD + 15, String(value));
   }).join("") + labelText(160, 18, `${canonicalAlgorithm(v)}${String(v.target ?? "").trim() !== "" && canonicalAlgorithm(v).includes("search") ? ` target ${v.target}` : ""} · step ${idx} / ${steps.length - 1}`);
   return svgWrap(`${v.title}: ${arr.join(", ")}`, body);
 }
@@ -558,7 +617,7 @@ function compareSvg(v) {
   const before = validExternalUrl(v.before), after = validExternalUrl(v.after);
   if (before && after) {
     const bl = v.beforeLabel ?? v.left ?? "Before", al = v.afterLabel ?? v.right ?? "After";
-    const host = (u) => { try { const x = new URL(u); return `${x.hostname}${x.pathname}`.slice(0, 34); } catch { return u.slice(0, 34); } };
+    const host = (u) => { try { const x = new URL(u); return `${x.hostname}${x.pathname}`.slice(0, 24); } catch { return u.slice(0, 24); } };
     const body = `<rect x="14" y="22" width="146" height="122" rx="10" fill="${PALETTE[3]}" opacity=".32"/>`
       + `<rect x="160" y="22" width="146" height="122" rx="10" fill="${PALETTE[0]}" opacity=".32"/>`
       + `<line x1="160" y1="22" x2="160" y2="144" stroke="currentColor" stroke-width="2.5"/>`

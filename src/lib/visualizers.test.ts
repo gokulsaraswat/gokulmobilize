@@ -100,3 +100,37 @@ test('hub entry below tiles, GSpace first + GIF party untouched, gallery lazy', 
   assert.match(base, /data-pref="hideVisualizers"/);
   assert.match(base, /data-pref="visualizersPos"/);
 });
+
+test('regression: pie/donut single slice, legend cap, signed bars, final sort step', () => {
+  assert.match(viz.renderSvg('chart', { title: 'T', type: 'pie', data: 'A:5' }), /<circle cx="110"/);
+  assert.match(viz.renderSvg('chart', { title: 'T', type: 'donut', data: 'A:5' }), /stroke-width="28"/);
+  const many = Array.from({ length: 12 }, (_, i) => `L${i}:1`).join(',');
+  assert.match(viz.renderSvg('chart', { title: 'T', type: 'pie', data: many }), /\+5 more/);
+  const neg = viz.renderSvg('chart', { title: 'T', type: 'bar', data: 'A:-50,B:50' });
+  const rects = [...neg.matchAll(/<rect x="[\d.]+" y="([\d.]+)"/g)].map((m) => Number(m[1]));
+  assert.ok(rects[0] > rects[1], 'negative bar hangs below zero, not drawn positive');
+  const steps = viz.sortSteps([16,15,14,13,12,11,10,9,8,7,6,5,4,3,2,1], 'bubble');
+  assert.deepEqual(steps.at(-1).arr, [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16], 'final sorted step kept');
+});
+
+test('regression: strict external urls, stable custom ids, hyphen graph, junk query', () => {
+  for (const bad of ['https://user:pass@example.com/x', 'https://foo.local/x', 'https://example..com/x',
+    'https://192.168.1.1/x', 'https://0.0.0.0/x', 'https://169.254.1.1/x', 'https://a.b.localhost/x'])
+    assert.equal(viz.validExternalUrl(bad), null, bad);
+  assert.ok(viz.validExternalUrl('https://www.desmos.com/calculator'));
+  const s = viz.normalizeVizSettings({ customExternal: [
+    { name: 'One', url: 'https://one.example.com', embed: true },
+    { name: 'Two', url: 'https://two.example.com' }], hiddenExternal: ['custom-1-two'] });
+  assert.equal(s.customExternal[0].embed, 'https://one.example.com/', 'embed survives normalize');
+  assert.deepEqual(s.hiddenExternal, [s.customExternal[1].id], 'legacy hidden id migrates');
+  const s2 = viz.normalizeVizSettings(JSON.parse(JSON.stringify({ ...s, customExternal: s.customExternal.slice(1) })));
+  assert.equal(s2.customExternal[0].id, s.customExternal[1].id, 'deleting earlier entry keeps id');
+  assert.deepEqual(s2.hiddenExternal, [s.customExternal[1].id]);
+  assert.equal(viz.parseGraph('API-Server,DB', 'API-Server-DB').links.length, 1);
+  assert.equal(viz.matchesQuery('chart', '!!!'), false);
+  const ui = read('./visualizers-ui.js');
+  assert.match(ui, /Snapshot on tap/, 'playground runs snapshot on tap only');
+  assert.match(ui, /addEventListener\("storage"/, 'cross-tab sync');
+  assert.match(ui, /&quot;/, 'copy-embed title escaped');
+  assert.match(ui, /--viz-bg:var\(--background/, 'donut/compare contrast on page bg');
+});

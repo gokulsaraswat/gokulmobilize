@@ -9,7 +9,7 @@ import {
 } from "./visualizers.js";
 
 const CSS = `
-.viz{min-width:0;--viz-bg:transparent}
+.viz{min-width:0;--viz-bg:var(--background,#fff)}
 .viz *{box-sizing:border-box}
 .viz-bar{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
 .viz-chips{display:flex;gap:.25rem;overflow-x:auto;flex:1 1 12rem;min-width:0;padding-bottom:.25rem;scrollbar-width:none}
@@ -68,7 +68,7 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
   let settings = normalizeVizSettings(null);
   try { settings = normalizeVizSettings(localStorage.getItem(storageKey)); } catch { /* optional */ }
   let query = "", category = "all", showHidden = false, editing = "", extQuery = "", extId = "desmos", embedId = "";
-  const steps = {}, running = new Set();
+  const steps = {}, running = new Map();
 
   root.classList.add("viz");
   const bar = el("div", "viz-bar");
@@ -134,19 +134,25 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
     if (def.id === "playground" && running.has(def.id)) {
       const frame = el("iframe", "viz-frame viz-run");
       frame.title = `${v.title} output`; frame.setAttribute("sandbox", "allow-scripts");
-      frame.srcdoc = `<body style="font:14px ui-monospace,monospace;padding:12px"><pre id=o></pre><script>const o=document.getElementById('o');console.log=(...a)=>o.textContent+=a.join(' ')+'\\n';try{${String(v.code ?? "").replace(/<\/script/gi, "<\\/script")}}catch(e){o.textContent+=e.message}<\/script></body>`;
+      const snap = running.get(def.id);
+      frame.srcdoc = snap.lang === "html" ? snap.code
+        : snap.lang === "css" ? `<style>${snap.code.replace(/<\/style/gi, "<\\/style")}</style><body><h1>Heading</h1><p>Sample text for your CSS.</p><button>Button</button></body>`
+        : `<body style="font:14px ui-monospace,monospace;padding:12px"><pre id=o></pre><script>const o=document.getElementById('o');console.log=(...a)=>o.textContent+=a.join(' ')+'\\n';try{${snap.code.replace(/<\/script/gi, "<\\/script")}}catch(e){o.textContent+=e.message}<\/script></body>`;
       section.append(frame);
     }
 
     const actions = el("div", "viz-actions");
     actions.append(
       btn("Copy MDX", () => copy(snippetFor(def.id, v), `${def.name} MDX snippet copied.`)),
-      btn("Copy embed", () => copy(`<iframe src="${pageUrl()}#viz-${def.id}" title="${v.title}" loading="lazy" style="width:100%;aspect-ratio:16/9;border:0"></iframe>`, "Embed code copied.")),
+      btn("Copy embed", () => copy(`<iframe src="${pageUrl()}#viz-${def.id}" title="${String(v.title ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}" loading="lazy" style="width:100%;aspect-ratio:16/9;border:0"></iframe>`, "Embed code copied.")),
       btn("Copy link", () => copy(`${pageUrl()}#viz-${def.id}`, "Link copied.")),
     );
     if (onSave) actions.append(btn(saveLabel, () => { onSave(snippetFor(def.id, v)); say(`${def.name} snippet saved.`); }));
     if (def.id === "playground") actions.append(btn(running.has(def.id) ? "Stop" : "Run", () => {
-      running.has(def.id) ? running.delete(def.id) : running.add(def.id); renderGrid();
+      // Snapshot on tap: editing code never re-runs it; html/css render as themselves.
+      if (running.has(def.id)) running.delete(def.id);
+      else running.set(def.id, { lang: ["js", "html", "css"].includes(v.lang) ? v.lang : "js", code: String(v.code ?? "") });
+      renderGrid();
     }));
     const editBtn = btn("Edit", () => { editing = editing === def.id ? "" : def.id; renderGrid(); });
     editBtn.setAttribute("aria-expanded", String(editing === def.id));
@@ -293,5 +299,12 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
   }
 
   function render() { renderGrid(); renderExternal(); }
+  window.addEventListener("storage", (e) => {
+    if (e.key !== storageKey) return;
+    settings = normalizeVizSettings(e.newValue);
+    const active = document.activeElement;
+    if (root.contains(active) && /INPUT|TEXTAREA|SELECT/.test(active.tagName)) return; // keep typing; next render uses new settings
+    render();
+  });
   render();
 }
