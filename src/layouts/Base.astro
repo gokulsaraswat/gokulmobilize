@@ -122,6 +122,11 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
         <div class="sheet-row"><span id="pref-transitionStyle">Transitions</span><span class="chips" role="radiogroup" aria-labelledby="pref-transitionStyle" data-pref="transitionStyle"><button type="button" role="radio" aria-checked="false" data-value="spring">Spring</button><button type="button" role="radio" aria-checked="false" data-value="smooth">Smooth</button><button type="button" role="radio" aria-checked="false" data-value="fade">Fade</button><button type="button" role="radio" aria-checked="false" data-value="none">None</button></span></div>
         <div class="sheet-row"><span id="pref-errorStyle">Error screen</span><span class="chips" role="radiogroup" aria-labelledby="pref-errorStyle" data-pref="errorStyle"><button type="button" role="radio" aria-checked="false" data-value="crazy">Crazy</button><button type="button" role="radio" aria-checked="false" data-value="calm">Calm</button></span></div>
         <div class="sheet-row"><span>Most opened</span><span class="sheet-analytics" role="status">Nothing counted yet</span></div>
+        <div class="sheet-row"><span>GSpace directory</span><span class="chips"><a class="sheet-link" href="https://g-space-mauve.vercel.app/" target="_blank" rel="noreferrer">GSpace</a><a class="sheet-link" href="https://gokulsaraswat.github.io/Markdown-studio/" target="_blank" rel="noreferrer">InkForge</a><a class="sheet-link" href="https://bestportofolio.vercel.app/" target="_blank" rel="noreferrer">Portfolio</a></span></div>
+        <div class="sheet-row"><span>Course progress</span><span class="sheet-courses" role="status">No saved courses yet</span></div>
+        <div class="sheet-row"><span>Resume · inbox · sync</span><span class="chips"><a class="sheet-link" href="https://admin-eta-six-83.vercel.app/care" target="_blank" rel="noreferrer">Open Care</a></span></div>
+        <div class="sheet-row"><span>Performance</span><span class="chips"><button type="button" class="sheet-perf">Run check</button></span></div>
+        <div class="sheet-row sheet-perf-row" hidden><span>Result</span><span class="sheet-perf-result" role="status"></span></div>
         <div class="sheet-row"><span>Backup</span><span class="chips"><button type="button" class="sheet-backup-export">Download dated backup</button><label class="sheet-backup-load">Load backup<input type="file" accept="application/json" class="sr-only sheet-backup-file" /></label></span></div>
         <div class="sheet-row sheet-backup-preview" hidden><span class="sheet-backup-label" role="status"></span><span class="chips"><button type="button" class="sheet-backup-restore">Restore</button><button type="button" class="sheet-backup-cancel">Cancel</button></span></div>
         <div class="sheet-row"><span>Reset</span><button type="button" class="sheet-reset">Defaults</button></div>
@@ -134,6 +139,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
       <button type="button" class="bottom-nav-item bottom-nav-settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></svg><span>Settings</span></button>
     </nav>
     <p class="nav-toast" role="status" hidden></p>
+    <p class="conn-banner" role="status" hidden></p>
     <button type="button" class="back-top" aria-label="Back to top" hidden>↑</button>
     <div class="install-wrap" hidden>
       <button type="button" class="install" aria-expanded="false" aria-controls="install-hint">Install Apps</button>
@@ -198,10 +204,24 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   const setBackgroundInert = (on: boolean) => { document.querySelectorAll('body > *:not(.sheet-backdrop)').forEach((el) => { (el as HTMLElement).inert = on; }); };
   let sheetOpener: HTMLElement | null = null;
   const syncAnalyticsSummary = () => { const el = document.querySelector<HTMLElement>('.sheet-analytics'); if (!el) return; if (prefs.analytics !== 'true') { el.textContent = 'Analytics off'; return; } try { const raw: unknown = JSON.parse(localStorage.getItem('hub-open-counts') || '{}'); const top = raw && typeof raw === 'object' && !Array.isArray(raw) ? Object.entries(raw as Record<string, unknown>).filter(([id, n]) => /^[a-z0-9-]{1,40}$/.test(id) && typeof n === 'number' && n > 0).sort((a, b) => (b[1] as number) - (a[1] as number)).slice(0, 3) : []; el.textContent = top.length ? top.map(([id, n]) => `${id} ×${Math.floor(n as number)}`).join(' · ') : 'Nothing counted yet'; } catch { el.textContent = 'Nothing counted yet'; } };
-  const openSheet = (event?: Event) => { syncAnalyticsSummary(); sheetOpener = (event?.currentTarget as HTMLElement | undefined) ?? gear; backdrop.hidden = false; setBackgroundInert(true); gear?.setAttribute('aria-expanded', 'true'); document.documentElement.style.overflow = 'hidden'; document.querySelector<HTMLButtonElement>('.sheet-close')?.focus(); };
+  let courseGen = 0;
+  const syncCourseSummary = () => { const el = document.querySelector<HTMLElement>('.sheet-courses'); if (!el) return; const gen = ++courseGen; import('../lib/saved-items').then(({ listSaved }) => listSaved()).then((items) => { if (gen !== courseGen) return; const courses = items.filter((i) => i.kind === 'course').length; el.textContent = courses ? `${courses} saved course${courses === 1 ? '' : 's'} — progress in G Crew Care` : 'No saved courses yet'; }).catch(() => { if (gen === courseGen) el.textContent = 'Saved courses unavailable here'; }); };
+  document.querySelector<HTMLButtonElement>('.sheet-perf')?.addEventListener('click', () => { const row = document.querySelector<HTMLElement>('.sheet-perf-row'); const el = document.querySelector<HTMLElement>('.sheet-perf-result'); if (!row || !el) return; const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined; const grade = (ms: number) => ms < 300 ? 'fast' : ms < 1000 ? 'ok' : ms < 2500 ? 'slow' : 'very slow'; const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[]; const kb = Math.round(resources.reduce((n, r) => n + (r.transferSize || 0), 0) / 1024); el.textContent = nav ? `First byte ${Math.round(nav.responseStart)} ms (${grade(nav.responseStart)}) · ready ${Math.round(nav.domContentLoadedEventEnd)} ms · ${resources.length} files · ${kb} KB` : `${resources.length} files · ${kb} KB`; row.hidden = false; });
+  const openSheet = (event?: Event) => { syncAnalyticsSummary(); syncCourseSummary(); sheetOpener = (event?.currentTarget as HTMLElement | undefined) ?? gear; backdrop.hidden = false; setBackgroundInert(true); gear?.setAttribute('aria-expanded', 'true'); document.documentElement.style.overflow = 'hidden'; document.querySelector<HTMLButtonElement>('.sheet-close')?.focus(); };
   const closeSheet = () => { disarmReset(); backdrop.hidden = true; setBackgroundInert(false); gear?.setAttribute('aria-expanded', 'false'); document.documentElement.style.overflow = ''; const opener = sheetOpener && sheetOpener.offsetParent !== null ? sheetOpener : gear; opener?.focus({ preventScroll: true }); };
   gear?.addEventListener('click', openSheet);
   document.querySelector('.bottom-nav-settings')?.addEventListener('click', openSheet);
+  // Batch-4: live offline pill on every page; "back" only on the real
+  // online event, auto-hides. Links to the crazy offline party page.
+  (() => {
+    const banner = document.querySelector<HTMLElement>('.conn-banner'); if (!banner) return;
+    let backTimer = 0;
+    const showOffline = () => { window.clearTimeout(backTimer); banner.innerHTML = '○ Offline — cached list only, live apps paused · <a href="' + location.pathname.replace(/[^/]*$/, '') + 'offline">Details</a>'; banner.hidden = false; };
+    const showBack = () => { banner.textContent = '● Back online — live apps resumed'; banner.hidden = false; backTimer = window.setTimeout(() => { banner.hidden = true; }, 4000); };
+    if (!navigator.onLine) showOffline();
+    window.addEventListener('offline', showOffline);
+    window.addEventListener('online', showBack);
+  })();
   (() => { const btn = document.querySelector<HTMLButtonElement>('.back-top'); if (!btn) return;
     const on = () => { btn.hidden = window.scrollY <= 600; }; on();
     window.addEventListener('scroll', on, { passive: true });
@@ -650,7 +670,8 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   .sheet-row:last-child { border-bottom: 0; }
   .chips { display: flex; flex-wrap: nowrap; min-width: 0; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding-block: 0.125rem; gap: 0.375rem; }
   .chips::-webkit-scrollbar, .swatches::-webkit-scrollbar { display: none; }
-  .chips button { flex: none; white-space: nowrap; }
+  .chips button, .chips .sheet-link { flex: none; white-space: nowrap; }
+  .chips .sheet-link { display: inline-grid; place-items: center; min-height: 2.75rem; padding: 0.375rem 0.75rem; border-radius: 999px; background: var(--accent); color: var(--foreground); font-size: 0.8rem; font-weight: 600; text-decoration: none; }
   .chips button, .sheet-reset { min-height: 2.75rem; padding: 0.375rem 0.75rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--foreground); font: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
   .skip-link { position: absolute; left: 1rem; top: -4rem; z-index: 70; padding: 0.625rem 1rem; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-weight: 600; text-decoration: none; transition: top 0.15s ease; }
   .skip-link:focus-visible { top: max(0.75rem, env(safe-area-inset-top)); outline: 2px solid var(--ring); outline-offset: 2px; }
@@ -663,6 +684,10 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   #language-select { font-size: 1rem; max-width: 100%; min-width: 0; }
   .nav-toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(5.75rem + env(safe-area-inset-bottom)); z-index: 56; width: max-content; max-width: calc(100dvw - 2rem); margin: 0; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 1rem; background: var(--popover); color: var(--popover-foreground); font-size: var(--text-sm); text-align: center; box-shadow: var(--shadow-lg); }
   @media print { .nav-toast { display: none !important; } }
+  /* Batch-4 offline honesty banner: de-boxy pill, real events only. */
+  .conn-banner { position: fixed; left: 50%; transform: translateX(-50%); top: max(.75rem, env(safe-area-inset-top)); z-index: 57; width: max-content; max-width: calc(100dvw - 2rem); margin: 0; padding: .625rem 1rem; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: var(--text-sm); font-weight: 700; text-align: center; box-shadow: var(--shadow-lg); }
+  .conn-banner a { color: inherit; }
+  @media print { .conn-banner { display: none !important; } }
   .chips button[aria-checked='true'] { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
   @media (pointer: coarse) { a, button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; } }
   .brand { display: inline-flex; align-items: center; gap: 0.625rem; min-height: 2.75rem; color: var(--foreground); text-decoration: none; font-weight: 700; font-size: 1.05rem; letter-spacing: -0.01em; }

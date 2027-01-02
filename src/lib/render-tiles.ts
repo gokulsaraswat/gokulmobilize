@@ -31,6 +31,8 @@ export function renderTiles(
     item.dataset.search = tileSearchText(app.name, meta?.description ?? '');
     description.textContent = meta?.description ?? '';
     description.hidden = !meta?.description;
+    const eye = item.querySelector<HTMLElement>('.eye');
+    if (eye) eye.setAttribute('aria-label', `Preview ${app.name} (eye)`);
     const note = item.querySelector<HTMLElement>('.external-note');
     if (note) note.hidden = !tileLink.openInBrowser;
     return [item];
@@ -43,13 +45,14 @@ export function renderTiles(
   const focusedHref = focusedItem ? (document.activeElement as HTMLAnchorElement).href : null;
   // The pin button has no href: without this, a background refresh while
   // the pin was focused dropped keyboard focus to <body>.
-  const focusedPin = focusedItem && (document.activeElement as HTMLElement).classList.contains('pin');
+  const focusedEye = !!(focusedItem && (document.activeElement as HTMLElement).classList.contains('eye'));
+  const focusedPin = focusedItem && ((document.activeElement as HTMLElement).classList.contains('pin') || focusedEye);
   const focusedId = focusedItem?.dataset.appId;
   const gridFocused = document.activeElement === grid;
   grid.replaceChildren(...items);
   grid.setAttribute('aria-busy', 'false');
   if (focusedPin) {
-    const pin = [...grid.querySelectorAll<HTMLButtonElement>('button.pin')].find((b) => b.closest('li')?.dataset.appId === focusedId);
+    const pin = [...grid.querySelectorAll<HTMLButtonElement>('button.pin, button.eye')].find((b) => b.closest('li')?.dataset.appId === focusedId && b.classList.contains(focusedEye ? 'eye' : 'pin')) ?? [...grid.querySelectorAll<HTMLButtonElement>('button.pin')].find((b) => b.closest('li')?.dataset.appId === focusedId);
     if (pin) pin.focus({ preventScroll: true });
     else { grid.tabIndex = -1; grid.focus({ preventScroll: true }); }
   } else if (focusedHref) {

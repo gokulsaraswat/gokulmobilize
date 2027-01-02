@@ -101,7 +101,7 @@ test('bottom nav works from legal/404 pages, GSpace first on 404, settings searc
   assert.match(base, /showNotification\('Apps notifications on'/);
   assert.match(base, /sheetOpener/); // focus returns to bottom-nav/gear opener
   assert.match(base, /data-transition-style='smooth'/);
-  const notFound = read('../pages/404.astro');
+  const notFound = read('../components/ErrorParty.astro');
   assert.ok(notFound.indexOf('GSpace') < notFound.indexOf('Portfolio'), 'GSpace first on 404');
   const grid = read('../components/TileGrid.astro');
   assert.match(grid, /Voice search is not supported/);

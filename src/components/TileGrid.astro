@@ -55,8 +55,23 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
         <span class="sr-only external-note" hidden>(opens in browser)</span>
       </a>
       <button type="button" class="pin" aria-pressed="false" aria-label="Pin app" title="Pin to top">☆</button>
+      <button type="button" class="eye" aria-label="Preview app" title="Preview (eye)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </li>
   </template>
+  <section class="embed-preview" aria-label="App preview" hidden>
+    <div class="embed-head">
+      <strong class="embed-title"></strong>
+      <span class="embed-widths" role="group" aria-label="Preview width">
+        <button type="button" data-w="phone" aria-pressed="true">Phone</button>
+        <button type="button" data-w="tablet" aria-pressed="false">Tablet</button>
+        <button type="button" data-w="full" aria-pressed="false">Full</button>
+      </span>
+      <a class="embed-open" target="_blank" rel="noreferrer">Open ↗</a>
+      <button type="button" class="embed-close" aria-label="Close preview">✕</button>
+    </div>
+    <p class="embed-note" role="status"></p>
+    <div class="embed-frame-wrap"></div>
+  </section>
 </section>
 
 <script>
@@ -67,6 +82,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   import { parseRecents, recordRecent, RECENTS_KEY, type RecentEntry } from '../lib/recents';
   import { parseFavourites, pinnedFirst, toggleFavourite, FAVOURITES_KEY } from '../lib/favourites';
   import { isTypingTarget, quickOpenIndex } from '../lib/quick-open';
+  import { embeddableUrl } from '../lib/error-state';
   import { matchesTileFilter, type TileFilter } from '../lib/tile-filter';
 
   const grid = document.querySelector<HTMLUListElement>('.grid')!;
@@ -232,6 +248,47 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     recents = recordRecent(recents, id, Date.now());
     try { localStorage.setItem(RECENTS_KEY, JSON.stringify(recents)); } catch {}
   };
+  // Batch-4 eye embed preview: iframe created ONLY on tap (lazy),
+  // responsive widths, honest fallback if the site blocks framing or
+  // never loads — never a blank box pretending to preview.
+  const embed = document.querySelector<HTMLElement>('.embed-preview')!;
+  const embedWrap = embed.querySelector<HTMLElement>('.embed-frame-wrap')!;
+  const embedNote = embed.querySelector<HTMLElement>('.embed-note')!;
+  const embedTitle = embed.querySelector<HTMLElement>('.embed-title')!;
+  const embedOpen = embed.querySelector<HTMLAnchorElement>('.embed-open')!;
+  let embedOpener: HTMLElement | null = null;
+  let embedTimer = 0;
+  const closeEmbed = () => { window.clearTimeout(embedTimer); embed.hidden = true; embedWrap.replaceChildren(); embedOpener?.focus({ preventScroll: true }); };
+  embed.querySelector('.embed-close')?.addEventListener('click', closeEmbed);
+  embed.querySelectorAll<HTMLButtonElement>('.embed-widths button').forEach((btn) => btn.addEventListener('click', () => {
+    embed.querySelectorAll('.embed-widths button').forEach((b) => b.setAttribute('aria-pressed', String(b === btn)));
+    embedWrap.style.maxWidth = btn.dataset.w === 'phone' ? '24rem' : btn.dataset.w === 'tablet' ? '48rem' : '100%';
+  }));
+  const openEmbed = (name: string, rawUrl: string, opener: HTMLElement) => {
+    const url = embeddableUrl(rawUrl);
+    embedOpener = opener; embed.hidden = false;
+    embedTitle.textContent = name + ' preview';
+    embedWrap.replaceChildren(); window.clearTimeout(embedTimer);
+    if (!url) { embedNote.textContent = 'Preview unavailable for this link — open the app instead.'; embedOpen.href = rawUrl; return; }
+    embedOpen.href = url;
+    embedNote.textContent = navigator.onLine ? 'Loading preview…' : 'You are offline — preview needs a connection. Open may still show the cached app.';
+    const frame = document.createElement('iframe');
+    frame.src = url; frame.title = name + ' live preview'; frame.loading = 'lazy';
+    frame.referrerPolicy = 'no-referrer';
+    frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-popups allow-forms');
+    let loaded = false;
+    frame.addEventListener('load', () => { loaded = true; window.clearTimeout(embedTimer); embedNote.textContent = 'Live preview. Blank? That site blocks embedding — use Open ↗.'; });
+    embedTimer = window.setTimeout(() => { if (!loaded) embedNote.textContent = 'Preview did not load (slow, offline, or embedding blocked) — use Open ↗ for the real app.'; }, 8000);
+    embedWrap.append(frame);
+    embed.scrollIntoView({ behavior: loadPrefs().reduceMotion === 'true' ? 'auto' : 'smooth', block: 'nearest' });
+  };
+  grid.addEventListener('click', (event) => {
+    const eye = (event.target as Element).closest<HTMLButtonElement>('.eye');
+    if (!eye) return;
+    event.preventDefault(); event.stopPropagation();
+    const li = eye.closest('li'); const link = li?.querySelector<HTMLAnchorElement>('a.tile');
+    if (link) openEmbed(li?.querySelector('.name')?.textContent ?? 'App', link.href, eye);
+  }, true);
   grid.addEventListener('click', (event) => {
     const pin = (event.target as Element).closest<HTMLButtonElement>('.pin');
     const li = (event.target as Element).closest<HTMLLIElement>('li[data-app-id]');
@@ -692,7 +749,22 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   :global(html[data-hide-quick-keys='true']) .quick-hint { display: none; }
   /* Icon-first: names + monograms only; search still matches descriptions. */
   :global(html[data-hide-descriptions='true']) .grid :global(.description) { display: none; }
-  @media print { .pin, .favourites, .quick-hint { display: none !important; } }
+  .eye { position: absolute; top: 2.75rem; right: 0; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); cursor: pointer; display: grid; place-items: center; }
+  .eye svg { width: 1.15rem; height: 1.15rem; }
+  .eye:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  @media (hover: hover) { .eye { opacity: 0.45; } .grid > li:hover .eye, .eye:focus-visible { opacity: 1; } }
+  :global(html[data-layout='list']) .eye { top: 0.25rem; right: 2.75rem; }
+  .embed-preview { margin: 1rem 0; }
+  .embed-head { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .embed-widths { display: inline-flex; gap: .25rem; margin-left: auto; }
+  .embed-widths button, .embed-close { min-height: 2.75rem; padding: 0 .875rem; border: 0; border-radius: 999px; background: var(--accent); color: inherit; font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+  .embed-widths button[aria-pressed='true'] { background: var(--primary); color: var(--primary-foreground); }
+  .embed-open { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .875rem; border-radius: 999px; background: var(--accent); color: inherit; font-weight: 600; text-decoration: none; }
+  .embed-note { color: var(--muted-foreground); font-size: var(--text-sm); }
+  .embed-frame-wrap { max-width: 24rem; margin-inline: auto; transition: max-width .3s cubic-bezier(.22,1,.36,1); }
+  .embed-frame-wrap iframe { width: 100%; height: min(70dvh, 42rem); border: 0; border-radius: 1.25rem; background: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { .embed-frame-wrap { transition: none; } }
+  @media print { .pin, .eye, .embed-preview, .favourites, .quick-hint { display: none !important; } }
   @media (forced-colors: active) { .recent-chip, .copy-links { border: 1px solid ButtonText; } .pin[aria-pressed='true'] { outline: 2px solid Highlight; } }
 
   /* Short horizontal (landscape phone): laptop-like wide grid, compact
