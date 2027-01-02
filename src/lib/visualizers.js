@@ -215,10 +215,10 @@ export function parseCompare(data) {
 }
 
 /* Safe f(x): recursive descent, no eval, bounded length/depth. */
-const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs, exp: Math.exp, log: Math.log, ln: Math.log, floor: Math.floor, ceil: Math.ceil, round: Math.round };
+const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs, exp: Math.exp, log: Math.log10, ln: Math.log, floor: Math.floor, ceil: Math.ceil, round: Math.round };
 export function evalExpr(expr, x) {
   const src = String(expr ?? "").slice(0, 120).toLowerCase().replace(/\s+/g, "");
-  if (!src || /[^0-9xpiea-z+\-*/^().]/.test(src)) return NaN;
+  if (!src || /[^0-9xpiea-z+\-*/%^().]/.test(src)) return NaN;
   let pos = 0;
   const peek = () => src[pos];
   function parseExpr(depth) {
@@ -230,7 +230,7 @@ export function evalExpr(expr, x) {
   function parseTerm(depth) {
     let v = parseFactor(depth + 1);
     for (;;) {
-      if (peek() === "*" || peek() === "/") { const op = src[pos++]; const r = parseFactor(depth + 1); v = op === "*" ? v * r : v / r; }
+      if (peek() === "*" || peek() === "/" || peek() === "%") { const op = src[pos++]; const r = parseFactor(depth + 1); v = op === "*" ? v * r : op === "/" ? v / r : v % r; }
       else if (peek() === "(" || peek() === "x" || /[a-z0-9.]/.test(peek() ?? "")) v *= parseFactor(depth + 1); // implicit multiply: 2x, x2, 2sin(x)
       else return v;
     }

@@ -193,3 +193,13 @@ test('regression3: huge values, cleared target/range, dup custom/tree/graph, sta
   assert.match(grid, /tile !== active \|\| lingering/, 're-hover during linger re-arms party');
   assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/); // timings unchanged
 });
+
+test('parity regression: FunctionPlot % modulo, log=log10, ln=natural (InkForge/GSpace)', () => {
+  assert.equal(viz.evalExpr('log(1000)', 0), 3);
+  assert.equal(viz.evalExpr('ln(e)', 0), 1);
+  assert.equal(viz.evalExpr('x%3', 7), 1);
+  assert.equal(viz.evalExpr('2+7%3', 0), 3);
+  assert.equal(viz.evalExpr('10%4*2', 0), 4);
+  assert.ok(Number.isNaN(viz.evalExpr('x%0', 1)));
+  assert.match(viz.renderSvg('function-plot', { title: 't', expr: 'x%2', xmin: '-5', xmax: '5' }), /polyline|path/);
+});

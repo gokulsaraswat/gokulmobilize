@@ -91,3 +91,19 @@ test('regression3: custom GIF waits for hold/hover party, kind spoof cannot bypa
   assert.equal(normaliseChoice({ mode: 'custom', src: gifData, kind: 'image' }).kind, 'gif');
   assert.equal(normaliseChoice({ mode: 'custom', src: 'https://cdn.example.com/x.mp4', kind: 'image' }).kind, 'video');
 });
+
+test('parity regression: reverse kind-spoof + private/loopback hosts rejected (platform regression7)', () => {
+  assert.equal(normaliseChoice({ mode: 'custom', src: 'https://cdn.example.com/x.png', kind: 'gif' }).kind, 'image');
+  assert.equal(normaliseChoice({ mode: 'custom', src: 'data:image/png;base64,iVBORw0KGgo=', kind: 'video' }).kind, 'image');
+  assert.equal(normaliseChoice({ mode: 'custom', src: 'https://cdn.example.com/media', kind: 'gif' }).kind, 'gif');
+  assert.equal(normaliseChoice({ mode: 'custom', src: gifData, kind: 'image' }).kind, 'gif');
+  for (const src of ['https://127.0.0.1/x.gif', 'https://10.0.0.5/x.gif', 'https://192.168.1.2/x.gif',
+    'https://172.16.0.1/x.gif', 'https://[::1]/x.gif', 'https://nas.local/x.gif',
+    'https://foo.localhost/x.gif', 'https://cdn.example.com:0/x.gif', 'https://2130706433/x.gif']) {
+    assert.equal(isSafeCustomMediaSrc(src), false, src);
+  }
+  assert.equal(isSafeCustomMediaSrc('https://cdn.example.com/x.gif'), true);
+  assert.equal(isSafeCustomMediaSrc('data:image/gif;base64,R0lGODlhAQABAAAAACw'), false, 'non-canonical base64');
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /arm\(tile, 2500/); assert.match(grid, /arm\(tile, 2000/); // timings unchanged
+});
