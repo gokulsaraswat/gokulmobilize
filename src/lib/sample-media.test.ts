@@ -71,3 +71,14 @@ test('sample-media: big tile media, Sample chip, animated SVG only on crazy hold
   assert.match(read('../../scripts/build-sw.mjs'), /css,svg,png,ico/, 'SW precache covers sample SVGs');
   assert.doesNotMatch(grid + error, /sample-media\/[a-z-]+\.(gif|png)/, 'no binary sample assets');
 });
+
+test('regression2: party gate honours OS reduced-motion/save-data, save failure honest, host labels strict', () => {
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /prefers-reduced-motion: reduce\)'\)\.matches \|\|\s+\(navigator/);
+  assert.match(grid, /saveData === true\) return;/);
+  assert.doesNotMatch(grid, /Shown here, but this browser refused/);
+  assert.match(grid, /nothing changed/);
+  assert.equal(isSafeCustomMediaSrc('https://.example.com/x.gif'), false);
+  assert.equal(isSafeCustomMediaSrc('https://example..com/x.gif'), false);
+  assert.equal(isSafeCustomMediaSrc('https://cdn.example.com/x.gif'), true);
+});

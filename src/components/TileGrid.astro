@@ -584,7 +584,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       ? action === 'hide' ? 'Tile media hidden — Show media brings it back.'
         : action === 'delete' ? 'Tile media deleted — Restore sample brings the sample back.'
         : 'Tile media updated.'
-      : 'Shown here, but this browser refused to save it (storage full/blocked).';
+      : 'Could not save on this device (storage full/blocked) — nothing changed.';
     status.hidden = false;
   });
   grid.addEventListener('change', (e) => {
@@ -606,7 +606,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       const saved = saveMediaChoice(id, next);
       paintTileMedia(li);
       status.textContent = saved ? 'Tile media replaced — saved on this device. Sample label gone.'
-        : 'Shown here, but this browser refused to save it (storage full/blocked).';
+        : 'Could not save on this device (storage full/blocked) — nothing changed.';
       status.hidden = false;
     };
     reader.readAsDataURL(file);
@@ -634,7 +634,11 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       linger = window.setTimeout(() => { setTileAnimated(tile, false); tile.classList.remove('is-crazy'); if (active === tile) active = null; }, 2400);
     };
     const arm = (tile: HTMLElement, ms: number, x: number, y: number, hold: boolean) => {
-      if (loadPrefs().crazyTiles !== 'true' || loadPrefs().reduceMotion === 'true') return;
+      // OS reduced-motion + save-data gate too: CSS killed the wiggle
+      // but JS still swapped the animated SVG and played custom video.
+      if (loadPrefs().crazyTiles !== 'true' || loadPrefs().reduceMotion === 'true' ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+        (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true) return;
       stop(); active = tile; startX = x; startY = y; holding = hold;
       timer = window.setTimeout(() => { tile.classList.add('is-crazy'); setTileAnimated(tile, true); if (holding) suppressUntil = Date.now() + 700; buzz(); }, ms);
     };

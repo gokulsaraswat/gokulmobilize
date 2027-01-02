@@ -44,7 +44,9 @@ export function isSafeCustomMediaSrc(value: unknown): boolean {
   if (/[\s\\]/.test(value)) return false;
   try {
     const url = new URL(value);
-    return url.protocol === 'https:' && !url.username && !url.password && url.hostname.includes('.');
+    return url.protocol === 'https:' && !url.username && !url.password &&
+      url.hostname.split('.').length >= 2 &&
+      url.hostname.split('.').every((l) => /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/i.test(l));
   } catch {
     return false;
   }
