@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360" role="img" aria-label="Portfolio — temporary sample media">
+  <title>Portfolio — Sample — replace me</title>
+  <style>
+    .orb{animation:drift 5s ease-in-out infinite alternate}
+    .orb2{animation:drift 7s ease-in-out infinite alternate-reverse}
+    .confetti{transform-origin:center;animation:spin 6s linear infinite}
+    .bob{animation:bob 2.4s ease-in-out infinite alternate}
+    .sheen{animation:sheen 3.2s ease-in-out infinite alternate}
+    @keyframes drift{from{transform:translate(0,0)}to{transform:translate(26px,-18px)}}
+    @keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+    @keyframes bob{from{transform:translateY(0)}to{transform:translateY(-10px)}}
+    @keyframes sheen{from{opacity:.15}to{opacity:.55}}
+    @media (prefers-reduced-motion: reduce){.orb,.orb2,.confetti,.bob,.sheen{animation:none!important}}
+  </style>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9333ea"/><stop offset="1" stop-color="#3b0764"/>
+    </linearGradient>
+  </defs>
+  <rect width="480" height="360" fill="url(#bg)"/>
+  <circle class="orb" cx="76" cy="86" r="122" fill="#ffffff" opacity=".22"/>
+  <circle class="orb2" cx="412" cy="280" r="151" fill="#ffffff" opacity=".16"/>
+  <ellipse class="sheen" cx="240" cy="72" rx="201" ry="57" fill="#ffffff" opacity=".3"/>
+  <g class="confetti" fill="#ffffff" opacity=".75" font-size="22" text-anchor="middle">
+    <text x="57" y="259">✦</text><text x="432" y="108">●</text>
+    <text x="374" y="316">◆</text><text x="115" y="57">▲</text>
+  </g>
+  <g class="bob" text-anchor="middle" font-family="system-ui, sans-serif">
+    <text x="240" y="180" font-size="61" font-weight="800" fill="#ffffff">Portfolio</text>
+    <rect x="122" y="198" width="236" height="34" rx="17" fill="#000000" opacity=".55"/>
+    <text x="240" y="221" font-size="16" font-weight="700" fill="#ffffff">Sample — replace me</text>
+  </g>
+</svg>

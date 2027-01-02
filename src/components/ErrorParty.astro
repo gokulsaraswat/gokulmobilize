@@ -19,6 +19,17 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <h1 tabindex="-1" data-error-heading>{copy.title}</h1>
     <p class="body">{copy.body}</p>
     <p class="body">{copy.works}</p>
+    <figure class="sample-media" data-sample-media="error">
+      <img data-sample-img src={`${base}/sample-media/error-poster.svg`} data-animated={`${base}/sample-media/error.svg`} data-poster={`${base}/sample-media/error-poster.svg`} alt="Error party — temporary sample media" width="480" height="360" loading="lazy" decoding="async" />
+      <span class="sample-chip" data-sample-chip>Sample — replace me</span>
+    </figure>
+    <div class="sample-row" data-sample-row>
+      <label class="sample-btn">Replace<input type="file" class="sr-only" data-sample-replace accept="image/gif,image/png,image/jpeg,image/webp,image/avif,video/mp4,video/webm" aria-label="Replace error media with a GIF, image or video" /></label>
+      <button type="button" class="sample-btn" data-sample-action="hide">Hide</button>
+      <button type="button" class="sample-btn" data-sample-action="delete">Delete</button>
+      <button type="button" class="sample-btn" data-sample-action="restore" hidden>Restore sample</button>
+      <button type="button" class="sample-btn" data-sample-action="show" hidden>Show media</button>
+    </div>
     <div class="row">
       <button type="button" class="primary" data-probe-retry>Probe &amp; try again</button>
       <button type="button" data-go-back>Go back</button>
@@ -38,6 +49,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 </div>
 
 <script>
+  import { SAMPLE_MEDIA_KEY, applyAction, parseChoices, replacementProblem } from '../lib/sample-media';
   const root = document.querySelector<HTMLElement>('[data-error-screen]')!;
   const kind = root.dataset.kind || 'error';
   const status = root.querySelector<HTMLElement>('[data-conn-status]')!;
@@ -82,6 +94,86 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     btn.setAttribute('aria-label', tiny.hidden ? 'Show tiny info' : 'Hide tiny info');
     if (!tiny.hidden) tiny.textContent = diag() + ' · cached hub opens offline, live apps need connection';
   });
+  // Temporary SAMPLE error media: poster first, animated SVG lazy + motion-gated,
+  // replace/hide/delete/restore persisted (same store as tile media).
+  (() => {
+    const fig = root.querySelector<HTMLElement>('[data-sample-media]')!;
+    const chip = root.querySelector<HTMLElement>('[data-sample-chip]')!;
+    const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+      document.documentElement.dataset.reduceMotion === 'true' ||
+      document.documentElement.dataset.errorStyle === 'calm' ||
+      (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+    const load = () => { try { return parseChoices(localStorage.getItem(SAMPLE_MEDIA_KEY))['error'] ?? { mode: 'sample' as const }; } catch { return { mode: 'sample' as const }; } };
+    const save = (next: ReturnType<typeof load>) => {
+      try {
+        const all = parseChoices(localStorage.getItem(SAMPLE_MEDIA_KEY));
+        if (next.mode === 'sample') delete all['error']; else all['error'] = next;
+        localStorage.setItem(SAMPLE_MEDIA_KEY, JSON.stringify(all));
+      } catch { /* shown here, storage refused */ }
+      paint();
+    };
+    const paint = () => {
+      const choice = load();
+      const gone = choice.mode === 'hidden' || choice.mode === 'deleted';
+      fig.hidden = gone;
+      chip.hidden = choice.mode !== 'sample';
+      root.querySelectorAll<HTMLElement>('[data-sample-action]').forEach((btn) => {
+        const a = btn.dataset.sampleAction;
+        btn.hidden = a === 'show' ? choice.mode !== 'hidden'
+          : a === 'restore' ? !(choice.mode === 'custom' || choice.mode === 'deleted') : gone;
+      });
+      const replaceLabel = root.querySelector<HTMLElement>('[data-sample-row] label');
+      if (replaceLabel) replaceLabel.hidden = gone;
+      if (gone) return;
+      const prevPoster = fig.querySelector<HTMLImageElement>('[data-sample-img]')?.dataset.poster ?? '';
+      const prevAnimated = fig.querySelector<HTMLImageElement>('[data-sample-img]')?.dataset.animated ?? '';
+      fig.querySelector('video')?.remove();
+      let img = fig.querySelector<HTMLImageElement>('[data-sample-img]');
+      if (choice.mode === 'custom' && choice.kind === 'video' && choice.src) {
+        img?.remove();
+        const video = document.createElement('video');
+        video.src = choice.src; video.poster = prevPoster; video.muted = true; video.loop = true;
+        video.playsInline = true; video.controls = true; video.preload = 'metadata';
+        video.width = 480; video.height = 360; video.autoplay = !still();
+        video.setAttribute('aria-label', 'Error media');
+        fig.prepend(video);
+        return;
+      }
+      if (!img) {
+        img = document.createElement('img');
+        img.dataset.sampleImg = ''; img.width = 480; img.height = 360;
+        img.loading = 'lazy'; img.decoding = 'async';
+        img.dataset.poster = prevPoster || 'sample-media/error-poster.svg';
+        img.dataset.animated = prevAnimated || 'sample-media/error.svg';
+        fig.prepend(img);
+      }
+      if (choice.mode === 'custom' && choice.src) { img.src = choice.src; img.alt = 'Error media'; }
+      else { img.src = still() ? (img.dataset.poster ?? '') : (img.dataset.animated ?? ''); img.alt = 'Error party — temporary sample media'; }
+    };
+    root.querySelectorAll<HTMLElement>('[data-sample-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const a = btn.dataset.sampleAction;
+        save(applyAction(load(), a === 'hide' ? 'hide' : a === 'delete' ? 'delete' : a === 'show' ? 'unhide' : 'restore-sample'));
+      });
+    });
+    root.querySelector<HTMLInputElement>('[data-sample-replace]')?.addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement;
+      const file = input.files?.[0];
+      input.value = '';
+      if (!file) return;
+      const problem = replacementProblem(file);
+      if (problem) { note.textContent = problem; return; }
+      const reader = new FileReader();
+      reader.onerror = () => { note.textContent = 'That file could not be read — try another.'; };
+      reader.onload = () => {
+        const next = applyAction(load(), 'replace', reader.result);
+        if (next.mode === 'custom') { save(next); note.textContent = 'Error media replaced — saved on this device.'; }
+      };
+      reader.readAsDataURL(file);
+    });
+    window.addEventListener('storage', (e) => { if (e.key === SAMPLE_MEDIA_KEY || e.key === null) paint(); });
+    paint();
+  })();
   window.addEventListener('online', () => { sync(); if (kind === 'offline') { window.clearTimeout(timer); void probe(); } });
   window.addEventListener('offline', sync);
   sync(); schedule();
@@ -131,4 +223,18 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   @media (prefers-reduced-motion: reduce) { .party,.code,.orbs i,.chips i,.status { animation:none !important; } }
   @media (forced-colors: active) { .orbs,.chips { display:none; } .code { text-shadow:none; } }
   @media print { .orbs,.chips { display:none; } .party { animation:none; } }
+
+  .sample-media { position:relative; margin:1.25rem auto 0; max-width:24rem; aspect-ratio:480/360; border-radius:1.25rem; overflow:hidden; background:var(--accent); }
+  .sample-media[hidden] { display:none; }
+  .sample-media img, .sample-media video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .sample-chip { position:absolute; left:.75rem; top:.75rem; border-radius:999px; background:rgb(0 0 0/60%); color:#fff; padding:.25rem .75rem; font-size:.75rem; font-weight:700; }
+  .sample-chip[hidden] { display:none; }
+  .sample-row { display:flex; justify-content:center; gap:.125rem; flex-wrap:wrap; margin-top:.25rem; }
+  .sample-btn { display:inline-grid; place-items:center; min-height:2.75rem; padding:0 .75rem; border:0; border-radius:999px; background:transparent; color:var(--muted-foreground); font:inherit; font-size:var(--text-sm); font-weight:600; cursor:pointer; }
+  .sample-btn:hover { background:var(--accent); color:inherit; }
+  .sample-btn[hidden], .sample-row label[hidden] { display:none; }
+  .sample-row label:focus-within { outline:2px solid var(--ring); outline-offset:2px; }
+  .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  @media print { .sample-row { display:none; } }
+  @media (forced-colors: active) { .sample-media img, .sample-media video { forced-color-adjust:none; } }
 </style>

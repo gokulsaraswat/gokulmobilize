@@ -1,7 +1,8 @@
 .account { position: relative; display: inline-flex; align-items: center; font-family: var(--font-sans); }
 
 .account-btn {
-  min-height: 44px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  min-height: 44px; padding: 0 14px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 4px;
   border: 0; background: var(--accent); color: var(--foreground);
   font-size: var(--text-sm); font-weight: 600;
   transition: transform var(--motion-duration-micro) var(--motion-ease-enter), background-color var(--motion-duration-micro) ease;
@@ -41,24 +42,26 @@
 .account-error { margin: 0; color: var(--destructive); font-size: var(--text-sm); }
 
 .account-provider {
-  min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 10px;
-  border-radius: 999px; border: 0; cursor: pointer;
-  background: var(--accent); color: var(--foreground); font-size: var(--text-sm); font-weight: 600;
+  min-height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 14px;
+  border-radius: 999px; border: 0; cursor: pointer; white-space: nowrap; overflow: hidden;
+  background: transparent; color: var(--foreground); font-size: var(--text-sm); font-weight: 600; text-align: left;
   transition: background-color var(--motion-duration-micro) ease;
 }
-.account-provider:hover { opacity: 0.85; }
+.account-provider:hover { background: var(--accent); opacity: 1; }
+.account-provider > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.account-provider > svg { flex: none; }
 .account-email { text-decoration: none; }
 .account-provider:disabled { opacity: 0.6; cursor: progress; }
 
 .account-who { display: flex; flex-direction: column; gap: 2px; padding: 4px 4px 10px; border-bottom: 1px solid var(--border); }
-.account-who strong, .account-identity-text strong { overflow-wrap: anywhere; }
-.account-who small { color: var(--muted-foreground); overflow-wrap: anywhere; }
+.account-who strong, .account-identity-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-who small { color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-who .account-chip { align-self: flex-start; margin-top: 6px; }
 .account-item {
-  min-height: 44px; text-align: left; padding: 0 8px; border: 0; border-radius: var(--radius-md);
+  min-height: 44px; text-align: left; padding: 0 14px; border: 0; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: transparent; color: inherit; font-size: var(--text-sm); cursor: pointer;
 }
-.account-item:hover { background: var(--muted); }
+.account-item:hover { background: var(--accent); }
 
 .account-chip {
   display: inline-flex; padding: 2px 9px; border-radius: 999px; font-size: var(--text-xs); font-weight: 600;

@@ -60,11 +60,22 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   <template id="tile-template">
     <li>
       <a class="tile">
+        <span class="tile-media" data-sample-media>
+          <img class="tile-media-img" width="480" height="360" loading="lazy" decoding="async" alt="" />
+          <span class="sample-chip">Sample</span>
+        </span>
         <span class="monogram" aria-hidden="true"></span>
         <span class="name"></span>
         <span class="description"></span>
         <span class="sr-only external-note" hidden>(opens in browser)</span>
       </a>
+      <span class="media-controls" data-media-controls>
+        <label class="media-btn">Replace<input type="file" class="media-replace-input sr-only" accept="image/gif,image/png,image/jpeg,image/webp,image/avif,video/mp4,video/webm" /></label>
+        <button type="button" class="media-btn" data-media-action="hide">Hide</button>
+        <button type="button" class="media-btn" data-media-action="delete">Delete</button>
+        <button type="button" class="media-btn" data-media-action="restore" hidden>Restore sample</button>
+        <button type="button" class="media-btn" data-media-action="show" hidden>Show media</button>
+      </span>
       <button type="button" class="pin" aria-pressed="false" aria-label="Pin app" title="Pin to top">☆</button>
       <button type="button" class="eye" aria-label="Preview app" title="Preview (eye)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg></button>
     </li>
@@ -96,6 +107,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   import { embeddableUrl } from '../lib/error-state';
   import { matchesTileFilter, type TileFilter } from '../lib/tile-filter';
   import { COPIED_KEY, copiedLink, filterCopied, parseCopied, recordCopied, type CopiedItem } from '../lib/copied';
+  import { SAMPLE_MEDIA_KEY, applyAction, parseChoices, replacementProblem, type SampleMediaChoice } from '../lib/sample-media';
 
   const grid = document.querySelector<HTMLUListElement>('.grid')!;
   const search = document.querySelector<HTMLInputElement>('.search input')!;
@@ -475,13 +487,140 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     };
     timer = window.setTimeout(tick, 1800);
   })();
-  // Crazy tiles (Ft): GIF-style party ONLY on purpose — touch hold 2.5s or
+
+  // Temporary SAMPLE tile media (Ft): poster first; animated SVG only on
+  // the crazy party below. Replace/hide/delete/restore persist per app
+  // on this device; hidden/deleted keep a Show/Restore affordance.
+  const loadMediaChoices = (): Record<string, SampleMediaChoice> => {
+    try { return parseChoices(localStorage.getItem(SAMPLE_MEDIA_KEY)); } catch { return {}; }
+  };
+  const saveMediaChoice = (id: string, next: SampleMediaChoice): boolean => {
+    try {
+      const all = loadMediaChoices();
+      if (next.mode === 'sample') delete all[id]; else all[id] = next;
+      localStorage.setItem(SAMPLE_MEDIA_KEY, JSON.stringify(all));
+      return true;
+    } catch { return false; }
+  };
+  const paintTileMedia = (li: HTMLElement) => {
+    const id = li.dataset.appId ?? '';
+    const choice = loadMediaChoices()[id] ?? { mode: 'sample' as const };
+    const media = li.querySelector<HTMLElement>('[data-sample-media]');
+    const chip = li.querySelector<HTMLElement>('.sample-chip');
+    const gone = choice.mode === 'hidden' || choice.mode === 'deleted';
+    if (media) media.hidden = gone;
+    if (chip) chip.hidden = choice.mode !== 'sample';
+    li.dataset.mediaState = choice.mode;
+    li.querySelectorAll<HTMLElement>('[data-media-action]').forEach((btn) => {
+      const action = btn.dataset.mediaAction;
+      btn.hidden = action === 'show' ? choice.mode !== 'hidden'
+        : action === 'restore' ? !(choice.mode === 'custom' || choice.mode === 'deleted')
+        : gone;
+    });
+    const replaceLabel = li.querySelector<HTMLElement>('.media-controls label');
+    if (replaceLabel) replaceLabel.hidden = gone;
+    if (media?.querySelector<HTMLImageElement>('.tile-media-img')?.dataset.poster) { media.dataset.poster = media.querySelector<HTMLImageElement>('.tile-media-img')!.dataset.poster; media.dataset.animated = media.querySelector<HTMLImageElement>('.tile-media-img')!.dataset.animated; }
+    if (gone || !media) return;
+    // Rebuild the media element for the current choice (img vs video).
+    media.querySelector('video')?.remove();
+    let img = media.querySelector<HTMLImageElement>('.tile-media-img');
+    if (choice.mode === 'custom' && choice.kind === 'video' && choice.src) {
+      img?.remove();
+      const video = document.createElement('video');
+      video.className = 'tile-media-img'; video.src = choice.src;
+      video.poster = media.dataset.poster ?? img?.dataset.poster ?? ''; video.muted = true; video.loop = true;
+      video.playsInline = true; video.preload = 'metadata'; // no controls: tile is a link, crazy party plays it
+      video.width = 480; video.height = 360;
+      video.setAttribute('aria-label', `${li.querySelector('.name')?.textContent ?? id} tile media`);
+      media.prepend(video);
+      return;
+    }
+    if (!img) {
+      img = document.createElement('img');
+      img.className = 'tile-media-img'; img.width = 480; img.height = 360;
+      img.loading = 'lazy'; img.decoding = 'async';
+      const sample = { animated: media.dataset.animated ?? `sample-media/${id}.svg`, poster: media.dataset.poster ?? `sample-media/${id}-poster.svg` };
+      img.dataset.animated = sample.animated; img.dataset.poster = sample.poster;
+      media.prepend(img);
+    }
+    const name = li.querySelector('.name')?.textContent ?? id;
+    if (choice.mode === 'custom' && choice.src) {
+      img.src = choice.src;
+      img.alt = `${name} tile media`;
+      img.dataset.custom = 'true';
+    } else {
+      // Sample: still poster until the crazy party swaps the animated SVG in.
+      img.src = img.dataset.poster ?? '';
+      img.alt = `${name} — temporary sample media`;
+      delete img.dataset.custom;
+    }
+  };
+  const paintAllTileMedia = () => tileItems().forEach(paintTileMedia);
+  // Crazy party animation swap: sample animated SVG / custom video only
+  // while .is-crazy; release/scroll/reduced-motion stills it again.
+  const setTileAnimated = (tile: HTMLElement, on: boolean) => {
+    const li = tile.closest<HTMLElement>('li');
+    if (!li) return;
+    const video = li.querySelector<HTMLVideoElement>('video.tile-media-img');
+    if (video) { if (on) void video.play().catch(() => {}); else video.pause(); return; }
+    const img = li.querySelector<HTMLImageElement>('img.tile-media-img');
+    if (!img || img.dataset.custom) return;
+    img.src = on ? (img.dataset.animated ?? img.src) : (img.dataset.poster ?? img.src);
+  };
+  grid.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-media-action]');
+    if (!btn) return;
+    const li = btn.closest<HTMLElement>('li[data-app-id]'); if (!li) return;
+    const id = li.dataset.appId!;
+    const current = loadMediaChoices()[id] ?? { mode: 'sample' as const };
+    const action = btn.dataset.mediaAction;
+    const next = action === 'hide' ? applyAction(current, 'hide')
+      : action === 'delete' ? applyAction(current, 'delete')
+      : action === 'show' ? applyAction(current, 'unhide')
+      : applyAction(current, 'restore-sample');
+    const saved = saveMediaChoice(id, next);
+    paintTileMedia(li);
+    status.textContent = saved
+      ? action === 'hide' ? 'Tile media hidden — Show media brings it back.'
+        : action === 'delete' ? 'Tile media deleted — Restore sample brings the sample back.'
+        : 'Tile media updated.'
+      : 'Shown here, but this browser refused to save it (storage full/blocked).';
+    status.hidden = false;
+  });
+  grid.addEventListener('change', (e) => {
+    const input = (e.target as HTMLElement).closest<HTMLInputElement>('.media-replace-input');
+    if (!input) return;
+    const li = input.closest<HTMLElement>('li[data-app-id]');
+    const file = input.files?.[0];
+    input.value = '';
+    if (!li || !file) return;
+    const problem = replacementProblem(file);
+    if (problem) { status.textContent = problem; status.hidden = false; return; }
+    const reader = new FileReader();
+    reader.onerror = () => { status.textContent = 'That file could not be read — try another.'; status.hidden = false; };
+    reader.onload = () => {
+      const id = li.dataset.appId!;
+      const current = loadMediaChoices()[id] ?? { mode: 'sample' as const };
+      const next = applyAction(current, 'replace', reader.result);
+      if (next === current) { status.textContent = 'That file type is not supported here.'; status.hidden = false; return; }
+      const saved = saveMediaChoice(id, next);
+      paintTileMedia(li);
+      status.textContent = saved ? 'Tile media replaced — saved on this device. Sample label gone.'
+        : 'Shown here, but this browser refused to save it (storage full/blocked).';
+      status.hidden = false;
+    };
+    reader.readAsDataURL(file);
+  });
+  window.addEventListener('storage', (e) => {
+    if (e.key === SAMPLE_MEDIA_KEY || e.key === null) paintAllTileMedia();
+  });
+  // Crazy tiles (Ft): party ONLY on purpose — touch hold 2.5s or
   // mouse hover 2s. Scroll/move/release cancels, so scrolling never triggers
   // it; a completed hold suppresses the tap so the app does not open.
   (() => {
     let timer = 0; let linger = 0; let active: HTMLElement | null = null;
     let startX = 0; let startY = 0; let holding = false; let suppressUntil = 0; let holdPointer: number | null = null;
-    const stop = () => { window.clearTimeout(timer); window.clearTimeout(linger); active?.classList.remove('is-crazy'); active = null; holding = false; holdPointer = null; };
+    const stop = () => { window.clearTimeout(timer); window.clearTimeout(linger); if (active) setTileAnimated(active, false); active?.classList.remove('is-crazy'); active = null; holding = false; holdPointer = null; };
     // Release/leave after the party started: let the GIF party play out
     // briefly instead of vanishing the instant the finger lifts.
     const release = () => {
@@ -492,12 +631,12 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       if (holding) suppressUntil = Date.now() + 700;
       const tile = active; holding = false; holdPointer = null;
       window.clearTimeout(linger);
-      linger = window.setTimeout(() => { tile.classList.remove('is-crazy'); if (active === tile) active = null; }, 2400);
+      linger = window.setTimeout(() => { setTileAnimated(tile, false); tile.classList.remove('is-crazy'); if (active === tile) active = null; }, 2400);
     };
     const arm = (tile: HTMLElement, ms: number, x: number, y: number, hold: boolean) => {
       if (loadPrefs().crazyTiles !== 'true' || loadPrefs().reduceMotion === 'true') return;
       stop(); active = tile; startX = x; startY = y; holding = hold;
-      timer = window.setTimeout(() => { tile.classList.add('is-crazy'); if (holding) suppressUntil = Date.now() + 700; buzz(); }, ms);
+      timer = window.setTimeout(() => { tile.classList.add('is-crazy'); setTileAnimated(tile, true); if (holding) suppressUntil = Date.now() + 700; buzz(); }, ms);
     };
     grid.addEventListener('pointerdown', (e) => {
       const tile = (e.target as HTMLElement).closest<HTMLElement>('a.tile'); if (!tile) return;
@@ -544,6 +683,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     retry.hidden = true;
     sourceNote.hidden = source !== 'bundled';
     renderTiles(grid, template, config, target);
+    paintAllTileMedia();
     applyOrderAndRecents();
     applySearch();
   });
@@ -877,4 +1017,33 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   @keyframes tile-crazy-pop { from { transform: translateY(0) rotate(-6deg) scale(1); } to { transform: translateY(-8px) rotate(6deg) scale(1.18); } }
   :global(html[data-reduce-motion='true']) .grid :global(a.tile.is-crazy), :global(html[data-reduce-motion='true']) .grid :global(a.tile.is-crazy .monogram) { animation: none; }
   .voice { flex: none; min-width: 2.75rem; min-height: 2.75rem; border: 0; border-radius: 999px; background: transparent; cursor: pointer; font-size: 1rem; }
+
+  /* Big SAMPLE GIF tile media (Ft): poster first, aspect box = no CLS,
+     GIF only on hold/hover crazy. De-boxy: media bleeds to tile width,
+     controls are one quiet line under the tile. */
+  .grid :global(.tile-media) { position: relative; display: block; width: 100%; aspect-ratio: 480 / 360; border-radius: 1.1rem; overflow: hidden; background: color-mix(in srgb, var(--tile-accent, var(--primary)) 14%, transparent); }
+  .grid :global(.tile-media[hidden]) { display: none; }
+  .grid :global(.tile-media-img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .grid :global(video.tile-media-img) { pointer-events: none; }
+  .grid > li[data-app-id] .pin, .grid > li[data-app-id] .eye { background: color-mix(in srgb, var(--popover, var(--background)) 72%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+  .grid :global(.sample-chip) { position: absolute; left: .5rem; top: .5rem; border-radius: 999px; background: rgb(0 0 0 / 60%); color: #fff; padding: .15rem .6rem; font-size: .7rem; font-weight: 700; letter-spacing: .04em; }
+  .grid :global(.sample-chip[hidden]) { display: none; }
+  .grid :global(a.tile.is-crazy .tile-media) { animation: tile-crazy-pop .45s cubic-bezier(.22,1,.36,1) infinite alternate; }
+  :global(html[data-reduce-motion='true']) .grid :global(a.tile.is-crazy .tile-media) { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .grid :global(a.tile.is-crazy .tile-media) { animation: none; } }
+  .media-controls { display: flex; align-items: center; gap: .125rem; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .media-controls::-webkit-scrollbar { display: none; }
+  .media-btn { display: inline-grid; place-items: center; min-height: 2.75rem; padding: 0 .625rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+  .media-btn:hover { background: var(--accent); color: var(--foreground); }
+  .media-btn:focus-visible, .media-controls label:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .media-btn[hidden], .media-controls label[hidden] { display: none; }
+  /* List layout: media becomes the icon-first thumb, controls stay one line. */
+  :global(html[data-layout='list']) .grid :global(.tile-media) { grid-row: 1 / span 2; width: 4.5rem; aspect-ratio: 480 / 360; border-radius: .95rem; }
+  :global(html[data-layout='list']) .grid > li:not([data-media-state='hidden']):not([data-media-state='deleted']) :global(.monogram) { display: none; }
+  :global(html[data-layout='list']) .media-controls { padding-left: 5.5rem; }
+  @media (max-height: 30rem) and (orientation: landscape) {
+    .grid :global(.tile-media) { aspect-ratio: 480 / 240; }
+  }
+  @media print { .media-controls { display: none !important; } }
+  @media (forced-colors: active) { .grid :global(.tile-media-img) { forced-color-adjust: none; } .media-btn { border: 1px solid ButtonText; } }
 </style>

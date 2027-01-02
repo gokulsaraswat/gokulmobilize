@@ -155,7 +155,7 @@ export default function AccountMenu({ config }: AccountMenuProps) {
           {avatarUrl && failedAvatar !== avatarUrl ? <img src={avatarUrl} alt="" width={44} height={44} loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setFailedAvatar(avatarUrl)} /> : <span>{(firstGrapheme(name) || 'A').toUpperCase()}</span>}
         </button>
       ) : (
-        <button type="button" className="account-btn" aria-haspopup="dialog" aria-expanded={view !== 'closed'} onClick={() => setView(view === 'closed' ? 'chooser' : 'closed')}>Sign in</button>
+        <button type="button" className="account-btn" aria-haspopup="dialog" aria-expanded={view !== 'closed'} onClick={() => setView(view === 'closed' ? 'chooser' : 'closed')}>Sign in <span className="account-chevron" aria-hidden="true">▾</span></button>
       )}
 
       {view !== 'closed' && (
@@ -179,8 +179,8 @@ export default function AccountMenu({ config }: AccountMenuProps) {
           {view === 'menu' && user && (
             <>
               <div className="account-who">
-                <strong>{name}</strong>
-                <small>{email}</small>
+                <strong title={name}>{name}</strong>
+                <small title={email}>{email}</small>
                 <span className={`account-chip is-${access}`}>{accessLabel(access)}</span>
               </div>
               <button type="button" className="account-item" onClick={() => setView('accounts')}>Connected accounts</button>

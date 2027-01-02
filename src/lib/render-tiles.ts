@@ -3,6 +3,7 @@ import { tileMeta } from './tile-meta';
 import { tileSearchText } from './search';
 import { resolveTileLink, type BuildTarget } from './tile-target';
 import { monogramFor } from './grapheme';
+import { tileSample } from './sample-media';
 
 /** Replaces the grid's children with one card per enabled, reachable tile. Uses textContent only, so config values can't inject markup. */
 export function renderTiles(
@@ -25,6 +26,22 @@ export function renderTiles(
       link.rel = 'noopener noreferrer';
     }
     if (meta) link.style.setProperty('--tile-accent', `var(${meta.accentVar})`);
+    const sample = tileSample(app.id);
+    const mediaImg = item.querySelector<HTMLImageElement>('.tile-media-img');
+    if (mediaImg) {
+      // Poster first (lazy, aspect box = no CLS); animated SVG swaps in only on
+      // the hold/hover crazy party (TileGrid script owns the choice).
+      mediaImg.src = sample.poster;
+      mediaImg.dataset.animated = sample.animated;
+      mediaImg.dataset.poster = sample.poster;
+      mediaImg.alt = `${app.name} — temporary sample media`;
+    }
+    const replaceInput = item.querySelector<HTMLInputElement>('.media-replace-input');
+    if (replaceInput) replaceInput.setAttribute('aria-label', `Replace ${app.name} tile media with a GIF, image or video`);
+    item.querySelectorAll<HTMLElement>('[data-media-action]').forEach((btn) => {
+      const action = btn.dataset.mediaAction;
+      btn.setAttribute('aria-label', `${action === 'restore' ? 'Restore sample' : action === 'show' ? 'Show' : action} ${app.name} tile media`);
+    });
     item.querySelector('.monogram')!.textContent = monogramFor(app.name);
     item.querySelector('.name')!.textContent = app.name;
     const description = item.querySelector<HTMLElement>('.description')!;

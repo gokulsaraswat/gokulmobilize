@@ -14,7 +14,7 @@ const lazyIsland = ['_astro/client.*.js', '_astro/AccountMenu.*.js'];
 
 const { count, size, warnings } = await generateSW({
   globDirectory: 'dist',
-  globPatterns: ['**/*.{html,js,css,svg,png,ico,webmanifest}', 'config.mock.json'],
+  globPatterns: ['**/*.{html,js,css,svg,png,ico,webmanifest}', 'config.mock.json'], // svg covers sample-media animated+poster (text assets)
   globIgnores: lazyIsland,
   modifyURLPrefix: { '': base },
   swDest: 'dist/sw.js',
