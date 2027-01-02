@@ -58,7 +58,7 @@ export const DEFAULT_PREFS: HubPrefs = {
   ambientGlow: 'true',
   crazyTiles: 'true',
   notifications: 'false',
-  language: 'auto',
+  language: 'en', // English primary
   analytics: 'true',
   fontFamily: 'system',
   transitionStyle: 'spring',
@@ -94,7 +94,7 @@ export function parsePrefs(raw: unknown): HubPrefs {
     ambientGlow: pick(p.ambientGlow, ['true', 'false'], DEFAULT_PREFS.ambientGlow),
     crazyTiles: pick(p.crazyTiles, ['true', 'false'], DEFAULT_PREFS.crazyTiles),
     notifications: pick(p.notifications, ['true', 'false'], DEFAULT_PREFS.notifications),
-    language: typeof p.language === 'string' && (/^[a-z]{2,3}$/.test(p.language) || p.language === 'auto') ? p.language : 'auto',
+    language: typeof p.language === 'string' && (/^[a-z]{2,3}$/.test(p.language) || p.language === 'auto') ? p.language : 'en',
     analytics: pick(p.analytics, ['true', 'false'], DEFAULT_PREFS.analytics),
     fontFamily: pick(p.fontFamily, ['system', 'rounded', 'serif', 'mono'], DEFAULT_PREFS.fontFamily),
     transitionStyle: pick(p.transitionStyle, ['spring', 'smooth', 'fade', 'none'], DEFAULT_PREFS.transitionStyle),

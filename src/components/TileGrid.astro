@@ -11,12 +11,23 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     <button type="button" class="copy-links" aria-label="Copy all app links" title="Copy all app links" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
     </button>
-    <label class="search">
+    <div class="search" data-spotlight-search data-open="false">
+      <button type="button" class="search-toggle" aria-label="Search apps" aria-expanded="false" title="Search apps">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
+      </button>
       <span class="sr-only">Search apps</span>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5" stroke-linecap="round"/></svg>
-      <input type="search" placeholder="Search apps" autocomplete="off" enterkeyhint="search" maxlength="100" aria-keyshortcuts="/" aria-controls="apps-grid" aria-describedby="apps-status" />
-      <button type="button" class="clear" aria-label="Clear search" hidden>✕</button><button type="button" class="voice" aria-label="Voice search" title="Voice search">🎙</button>
-    </label>
+      <input type="search" placeholder="Search apps" autocomplete="off" enterkeyhint="search" maxlength="100" aria-keyshortcuts="/" aria-controls="apps-grid" aria-describedby="apps-status" hidden />
+      <button type="button" class="clear" aria-label="Clear search" hidden>✕</button><button type="button" class="voice" aria-label="Voice search" title="Voice search" hidden>🎙</button>
+    </div>
+  </div>
+  <div class="search-actions" data-search-actions hidden>
+    <div class="search-action-row">
+      <button type="button" data-copy-all>Copy all links</button>
+      <button type="button" data-copy-page>Copy page link</button>
+      <button type="button" data-paste-clipboard>Paste from clipboard</button>
+    </div>
+    <p class="copied-title">Copied</p>
+    <div class="copied-list"></div>
   </div>
   <p class="status" id="apps-status" role="status" hidden></p>
   <div class="filter-chips" role="group" aria-label="Filter apps">
@@ -84,6 +95,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   import { isTypingTarget, quickOpenIndex } from '../lib/quick-open';
   import { embeddableUrl } from '../lib/error-state';
   import { matchesTileFilter, type TileFilter } from '../lib/tile-filter';
+  import { COPIED_KEY, copiedLink, filterCopied, parseCopied, recordCopied, type CopiedItem } from '../lib/copied';
 
   const grid = document.querySelector<HTMLUListElement>('.grid')!;
   const search = document.querySelector<HTMLInputElement>('.search input')!;
@@ -127,7 +139,78 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   search.addEventListener('input', () => { clear.hidden = search.value === ''; applySearch(); });
   clear.addEventListener('click', () => { search.value = ''; clear.hidden = true; applySearch(); applyOrderAndRecents(); search.focus(); });
   search.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && !event.isComposing && search.value) { search.value = ''; clear.hidden = true; applySearch(); applyOrderAndRecents(); }
+    if (event.key === 'Escape' && !event.isComposing) {
+      if (search.value) { search.value = ''; clear.hidden = true; applySearch(); applyOrderAndRecents(); renderCopied(); }
+      else setSearchOpen(false);
+    }
+  });
+  // Spotlight search: icon only (no square background) until tapped, then
+  // a floating glass pill springs open with copy actions + copied items.
+  const searchBox = document.querySelector<HTMLElement>('[data-spotlight-search]')!;
+  const searchToggle = document.querySelector<HTMLButtonElement>('.search-toggle')!;
+  const searchActions = document.querySelector<HTMLElement>('[data-search-actions]')!;
+  const voiceEl = document.querySelector<HTMLButtonElement>('.search .voice')!;
+  let copiedItems: CopiedItem[] = (() => { try { return parseCopied(JSON.parse(localStorage.getItem(COPIED_KEY) || '[]')); } catch { return []; } })();
+  const noteCopied = (label: string, text: string) => {
+    copiedItems = recordCopied(copiedItems, label, text, Date.now());
+    try { localStorage.setItem(COPIED_KEY, JSON.stringify(copiedItems)); } catch {}
+    renderCopied();
+  };
+  const copyAndNote = async (label: string, text: string, done: string) => {
+    try { await navigator.clipboard.writeText(text); noteCopied(label, text); status.textContent = done; }
+    catch { status.textContent = 'Copy failed — clipboard unavailable.'; }
+    status.hidden = false;
+  };
+  function renderCopied() {
+    const list = searchActions.querySelector<HTMLElement>('.copied-list')!;
+    const items = filterCopied(copiedItems, search.value);
+    list.replaceChildren();
+    if (items.length === 0) {
+      const empty = document.createElement('p'); empty.className = 'copied-empty';
+      empty.textContent = copiedItems.length === 0 ? 'Nothing copied yet — copy a link and it lands here.' : 'No copied items match your search.';
+      list.append(empty); return;
+    }
+    for (const item of items) {
+      const row = document.createElement('div'); row.className = 'copied-row';
+      const again = document.createElement('button'); again.type = 'button'; again.className = 'copied-again';
+      again.setAttribute('aria-label', `Copy again: ${item.label}`);
+      const strong = document.createElement('strong'); strong.textContent = item.label;
+      const span = document.createElement('span'); span.textContent = ` ${item.text}`;
+      again.append(strong, span);
+      again.addEventListener('click', () => void copyAndNote(item.label, item.text, `${item.label} copied again.`));
+      row.append(again);
+      const link = copiedLink(item.text);
+      if (link) {
+        const open = document.createElement('a'); open.className = 'copied-open'; open.href = link;
+        open.target = '_blank'; open.rel = 'noreferrer'; open.textContent = '↗';
+        open.setAttribute('aria-label', `Open copied link: ${item.label}`);
+        row.append(open);
+      }
+      list.append(row);
+    }
+  }
+  function setSearchOpen(open: boolean) {
+    searchBox.dataset.open = String(open);
+    searchToggle.setAttribute('aria-expanded', String(open));
+    searchToggle.setAttribute('aria-label', open ? 'Close search' : 'Search apps');
+    search.hidden = !open; voiceEl.hidden = !open; searchActions.hidden = !open;
+    if (!open) clear.hidden = true;
+    else { clear.hidden = search.value === ''; renderCopied(); search.focus({ preventScroll: true }); search.select(); }
+  }
+  searchToggle.addEventListener('click', () => setSearchOpen(searchBox.dataset.open !== 'true' || search.value !== ''));
+  search.addEventListener('input', renderCopied);
+  searchActions.querySelector('[data-copy-all]')?.addEventListener('click', () => {
+    const lines = tileItems().map((li) => `${li.querySelector('.name')?.textContent ?? ''} — ${li.querySelector<HTMLAnchorElement>('a.tile')?.href ?? ''}`);
+    void copyAndNote('All app links', lines.join('\n'), `${lines.length} app links copied.`);
+  });
+  searchActions.querySelector('[data-copy-page]')?.addEventListener('click', () => void copyAndNote('This page link', location.href, 'Page link copied.'));
+  searchActions.querySelector('[data-paste-clipboard]')?.addEventListener('click', async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) { search.value = text.trim().slice(0, 100); clear.hidden = false; applySearch(); applyOrderAndRecents(); renderCopied(); }
+      else { status.textContent = 'Clipboard is empty — copy something first, then paste it here.'; status.hidden = false; }
+    } catch { status.textContent = 'Clipboard paste unavailable — allow clipboard access, or type to search.'; status.hidden = false; }
+    search.focus();
   });
   const template = document.querySelector<HTMLTemplateElement>('#tile-template')!;
   const store = createConfigStore(grid.dataset.configUrl!, undefined, undefined, grid.dataset.fallbackUrl);
@@ -317,7 +400,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   });
   copyBtn.addEventListener('click', async () => {
     const lines = tileItems().map((li) => `${li.querySelector('.name')?.textContent ?? ''} — ${li.querySelector<HTMLAnchorElement>('a.tile')?.href ?? ''}`);
-    try { await navigator.clipboard.writeText(lines.join('\n')); status.textContent = `${lines.length} app links copied.`; }
+    try { await navigator.clipboard.writeText(lines.join('\n')); noteCopied('All app links', lines.join('\n')); status.textContent = `${lines.length} app links copied.`; }
     catch { status.textContent = 'Copy failed — clipboard unavailable.'; }
     status.hidden = false;
   });
@@ -508,8 +591,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
         !document.querySelector('.account-panel') &&
         !/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && !target.isContentEditable)) {
       event.preventDefault();
-      search.focus();
-      search.select();
+      setSearchOpen(true);
     }
   });
 </script>
@@ -528,50 +610,44 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     margin: 0;
     flex: 1;
   }
-  .search {
-    position: relative;
-    display: flex;
-    align-items: center;
-    min-width: 0;
-  }
-  .search svg {
-    position: absolute;
-    left: 0.875rem;
-    width: 1.125rem;
-    height: 1.125rem;
-    color: var(--muted-foreground);
-    pointer-events: none;
-  }
-  .search input {
-    min-height: 2.75rem;
-    flex: 0 1 16rem;
-    min-width: 0;
-    width: min(16rem, 100%);
-    padding: 0 2.75rem 0 2.625rem;
-    border: 0;
-    border-radius: 999px;
-    background: var(--accent);
-    color: var(--foreground);
-    font: inherit;
-    font-size: max(16px, var(--text-sm));
-  }
-  .search .clear {
-    position: absolute;
-    right: 2.875rem;
-    width: 2.75rem;
-    height: 2.75rem;
-    border: 0;
-    border-radius: 999px;
-    background: transparent;
-    color: var(--muted-foreground);
-    cursor: pointer;
-  }
-  .search:has(.clear:not([hidden])) input { padding-right: 5.5rem; }
+  /* Spotlight search: icon only, NO square background; tap springs open
+     a floating glass pill + actions. Saves the whole row when closed. */
+  .search { position: relative; display: flex; align-items: center; min-width: 0; }
+  .search-toggle { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); cursor: pointer; transition: transform .2s cubic-bezier(.22,1.36,.36,1), color .15s; }
+  .search-toggle:hover { color: var(--foreground); transform: scale(1.1); }
+  .search-toggle:active { transform: scale(.92); }
+  .search-toggle svg { width: 1.25rem; height: 1.25rem; }
+  .search-toggle:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  @keyframes spotlight-in { from { opacity: 0; transform: scale(.92) translateY(-4px); } 60% { opacity: 1; transform: scale(1.015); } to { opacity: 1; transform: none; } }
+  .search[data-open='true'] { flex: 1 1 16rem; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    background: color-mix(in srgb, var(--popover, var(--background)) 80%, transparent);
+    backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5);
+    box-shadow: 0 18px 44px rgb(0 0 0 / 30%); animation: spotlight-in .38s cubic-bezier(.22,1.36,.36,1) both; transform-origin: left center; }
+  .search input { min-height: 2.75rem; flex: 1 1 auto; min-width: 0; width: auto; padding: 0 .25rem; border: 0; border-radius: 999px; background: transparent; color: var(--foreground); font: inherit; font-size: max(16px, var(--text-sm)); }
+  .search input[hidden], .search .voice[hidden] { display: none; }
+  .search .voice { flex: none; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+  .search .clear { position: absolute; right: 2.875rem; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted-foreground); cursor: pointer; }
+  .search:has(.clear:not([hidden])) input { padding-right: 2.75rem; }
   .search input::-webkit-search-cancel-button, .search input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; }
-  .search input:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-  }
+  .search input:focus-visible { outline: none; }
+  .search[data-open='true']:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .search-actions { margin: 0 0 .75rem; padding: .5rem; border-radius: 1.75rem; border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    background: color-mix(in srgb, var(--popover, var(--background)) 80%, transparent);
+    backdrop-filter: blur(20px) saturate(1.5); -webkit-backdrop-filter: blur(20px) saturate(1.5);
+    box-shadow: 0 18px 44px rgb(0 0 0 / 30%); animation: spotlight-in .38s cubic-bezier(.22,1.36,.36,1) both; transform-origin: top left; }
+  .search-actions[hidden] { display: none; }
+  .search-action-row { display: flex; flex-wrap: wrap; gap: .375rem; }
+  .search-action-row button { min-height: 2.75rem; padding: 0 1rem; border: 0; border-radius: 999px; background: var(--accent); color: var(--foreground); font: inherit; font-size: var(--text-sm); font-weight: 600; cursor: pointer; }
+  .copied-title { margin: .625rem .5rem .25rem; font-size: .75rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted-foreground); }
+  .copied-empty { margin: 0 .5rem .5rem; color: var(--muted-foreground); font-size: var(--text-sm); }
+  .copied-row { display: flex; align-items: center; gap: .25rem; border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
+  .copied-again { flex: 1; min-width: 0; min-height: 2.75rem; padding: 0 .75rem; border: 0; border-radius: 999px; background: transparent; color: var(--foreground); font: inherit; font-size: var(--text-sm); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+  .copied-again span { color: var(--muted-foreground); }
+  .copied-again:hover, .copied-open:hover { background: var(--accent); }
+  .copied-open { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 999px; color: var(--muted-foreground); text-decoration: none; }
+  :global(html[data-reduce-motion='true']) .search[data-open='true'], :global(html[data-reduce-motion='true']) .search-actions { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .search[data-open='true'], .search-actions { animation: none; } .search-toggle { transition: none; } }
+  @media (max-width: 34rem) { .search[data-open='true'] { flex-basis: 100%; order: 3; } }
   .sr-only {
     position: absolute;
     width: 1px;

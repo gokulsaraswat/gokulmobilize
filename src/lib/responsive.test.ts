@@ -15,7 +15,7 @@ test('phone floating pills stack above the bottom nav, never over it', () => {
 
 test('search input shrinks beside voice instead of overflowing the phone', () => {
   const grid = read('../components/TileGrid.astro');
-  assert.match(grid, /\.search input \{[^}]*flex: 0 1 16rem;[^}]*min-width: 0;/);
+  assert.match(grid, /\.search input \{[^}]*flex: 1 1 auto;[^}]*min-width: 0;/); // Spotlight pill input shrinks, never overflows
   assert.match(grid, /\.recents-row \{[^}]*flex: 1; min-width: 0;/);
   assert.match(grid, /\.favourites-row \{[^}]*flex: 1; min-width: 0;/);
 });
@@ -37,7 +37,7 @@ test('account panel aligns to the bar edge, never off the left of the phone', ()
 test('search clear button does not cover the voice button', () => {
   const grid = read('../components/TileGrid.astro');
   assert.match(grid, /\.search \.clear \{[^}]*right: 2\.875rem;/);
-  assert.match(grid, /\.search:has\(\.clear:not\(\[hidden\]\)\) input \{ padding-right: 5\.5rem; \}/);
+  assert.match(grid, /\.search:has\(\.clear:not\(\[hidden\]\)\) input \{ padding-right: 2\.75rem; \}/); // clear sits left of voice inside the pill
 });
 
 test('bottom nav reaches tablets; back-to-top sits low on laptop', () => {

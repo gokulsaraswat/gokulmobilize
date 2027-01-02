@@ -1,5 +1,10 @@
 # WORKLOG: gokulmobilize
 
+## 2027-01-02: English primary + Spotlight search + flowing nav (main, NO deploy)
+- Language: English primary (default + first, junk falls back to English; Auto + all languages kept). Small translate logo + language name dropdown in hub bar, synced with Settings sheet.
+- Search: icon only, no square background; tap springs open an Apple Spotlight-style floating glass pill (animated, reduce-motion safe, "/" + Ctrl/Cmd+K open, Esc clears/closes). Inside search: Copy all links, Copy page link, Paste from clipboard, and Copied items (device-local, newest first, cap 8, tap re-copies, http(s) items get Open ↗; copy-links button records there too). Voice/clear/filters unchanged.
+- Nav current: flowing indicator pill slides to the current bottom-nav item (measured, flowing sheen, resize-safe). Tests 125/125, bun transpile ok. Nothing removed.
+
 ## 2027-01-02: Ft batch2 YES (main, NO deploy)
 - Ask AI / Music / Calendar header entry every page (icon+label, icon-only narrow phone) + manifest shortcuts + sitemap links; auto SEO/social (summary_large_image, og alt/dims, JSON-LD WebSite home-only); settings Most-opened analytics summary (device-only, off wins); PWA launch_handler; APK readiness: capacitor backgroundColor + `npm run check:apk` (manifest/icons/signing wiring, no secrets). GIF hold/hover + keyboard-safe + orientations untouched. Tests 113/113, check:apk pass.
 
