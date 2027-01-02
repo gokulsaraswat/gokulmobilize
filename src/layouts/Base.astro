@@ -185,7 +185,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   const setBackgroundInert = (on: boolean) => { document.querySelectorAll('body > *:not(.sheet-backdrop)').forEach((el) => { (el as HTMLElement).inert = on; }); };
   let sheetOpener: HTMLElement | null = null;
   const openSheet = (event?: Event) => { sheetOpener = (event?.currentTarget as HTMLElement | undefined) ?? gear; backdrop.hidden = false; setBackgroundInert(true); gear?.setAttribute('aria-expanded', 'true'); document.documentElement.style.overflow = 'hidden'; document.querySelector<HTMLButtonElement>('.sheet-close')?.focus(); };
-  const closeSheet = () => { disarmReset(); backdrop.hidden = true; setBackgroundInert(false); gear?.setAttribute('aria-expanded', 'false'); document.documentElement.style.overflow = ''; (sheetOpener ?? gear)?.focus({ preventScroll: true }); };
+  const closeSheet = () => { disarmReset(); backdrop.hidden = true; setBackgroundInert(false); gear?.setAttribute('aria-expanded', 'false'); document.documentElement.style.overflow = ''; const opener = sheetOpener && sheetOpener.offsetParent !== null ? sheetOpener : gear; opener?.focus({ preventScroll: true }); };
   gear?.addEventListener('click', openSheet);
   document.querySelector('.bottom-nav-settings')?.addEventListener('click', openSheet);
   (() => { const btn = document.querySelector<HTMLButtonElement>('.back-top'); if (!btn) return;
@@ -218,10 +218,16 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
   })();
   document.querySelector('.share-btn')?.addEventListener('click', async () => {
     const status = document.querySelector<HTMLElement>('.share-status');
+    const sayCopied = (text: string) => { if (status) { status.hidden = false; status.textContent = text; const el = status as HTMLElement & { _t?: number }; window.clearTimeout(el._t); el._t = window.setTimeout(() => { status.hidden = true; }, 2400); } };
     try {
       if (navigator.share) await navigator.share({ title: document.title, url: location.href });
-      else { await navigator.clipboard.writeText(location.href); if (status) { status.hidden = false; status.textContent = 'Link copied'; const el = status as HTMLElement & { _t?: number }; window.clearTimeout(el._t); el._t = window.setTimeout(() => { status.hidden = true; }, 2000); } }
-    } catch {}
+      else { await navigator.clipboard.writeText(location.href); sayCopied('Link copied'); }
+    } catch (err) {
+      if ((err as Error)?.name === 'AbortError') return; // user closed the share sheet
+      // Share/clipboard refused: try copy once, then say so honestly.
+      try { await navigator.clipboard.writeText(location.href); sayCopied('Link copied'); }
+      catch { sayCopied('Copy failed — copy the address bar link'); }
+    }
   });
   // Settings search: 28 rows is a scroll hunt on a phone; filter by the
   // row's own words (label + choices), accent-insensitive like app search.
@@ -246,7 +252,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
       if (empty) empty.hidden = visible !== 0;
     });
     input.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && input.value) { e.stopPropagation(); input.value = ''; input.dispatchEvent(new Event('input')); }
+      if (e.key === 'Escape' && !e.isComposing && input.value) { e.stopPropagation(); input.value = ''; input.dispatchEvent(new Event('input')); }
     });
   })();
   document.querySelector('.sheet-close')?.addEventListener('click', closeSheet);
@@ -322,6 +328,7 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
     }
     disarmReset(); notifGen += 1;
     prefs = { ...DEFAULT_PREFS }; applyPrefs(prefs);
+    const sheetSearch = document.querySelector<HTMLInputElement>('.sheet-search-input'); if (sheetSearch?.value) { sheetSearch.value = ''; sheetSearch.dispatchEvent(new Event('input')); }
   });
   const isIos = (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) &&
     // Chrome/Firefox/Edge/Opera on iOS have no Share -> Add to Home
@@ -410,8 +417,15 @@ const ogImage = native ? null : new URL(`${base}/pwa-512x512.png`, Astro.site).h
         worker?.addEventListener('statechange', () => { if (worker.state === 'installed') offer(); });
       });
       document.querySelector('.update-reload')?.addEventListener('click', () => {
-        (reg.waiting ?? reg.installing)?.postMessage({ type: 'SKIP_WAITING' });
-        window.location.reload();
+        const worker = reg.waiting ?? reg.installing;
+        if (!worker) { window.location.reload(); return; }
+        // Reloading in the same tick raced activation and could serve
+        // the old shell again; wait for control, with a timed fallback.
+        let reloaded = false;
+        const go = () => { if (!reloaded) { reloaded = true; window.location.reload(); } };
+        navigator.serviceWorker.addEventListener('controllerchange', go, { once: true });
+        window.setTimeout(go, 1500);
+        worker.postMessage({ type: 'SKIP_WAITING' });
       });
       document.querySelector('.update-dismiss')?.addEventListener('click', () => {
         if (wrap) wrap.hidden = true;

@@ -121,6 +121,16 @@
   }
 
   render();
+  // Open-in-new-tab setting applies to saved rows live, like tiles —
+  // rows only rebuild when the saved list itself changes.
+  document.addEventListener('hub-prefs', () => {
+    let prefs;
+    try { prefs = parsePrefs(JSON.parse(localStorage.getItem(PREFS_KEY) || '{}')); } catch { return; }
+    list.querySelectorAll<HTMLAnchorElement>('a.item').forEach((link) => {
+      if (opensInNewTab(prefs, link.href, location.origin)) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
+      else if (link.target === '_blank') { link.removeAttribute('target'); link.removeAttribute('rel'); }
+    });
+  });
   document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && render());
   window.addEventListener('focus', render);
 </script>

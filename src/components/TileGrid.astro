@@ -113,7 +113,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   search.addEventListener('input', () => { clear.hidden = search.value === ''; applySearch(); });
   clear.addEventListener('click', () => { search.value = ''; clear.hidden = true; applySearch(); applyOrderAndRecents(); search.focus(); });
   search.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && search.value) { search.value = ''; clear.hidden = true; applySearch(); applyOrderAndRecents(); }
+    if (event.key === 'Escape' && !event.isComposing && search.value) { search.value = ''; clear.hidden = true; applySearch(); applyOrderAndRecents(); }
   });
   const template = document.querySelector<HTMLTemplateElement>('#tile-template')!;
   const store = createConfigStore(grid.dataset.configUrl!, undefined, undefined, grid.dataset.fallbackUrl);
@@ -242,6 +242,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
       try { localStorage.setItem(FAVOURITES_KEY, JSON.stringify(favourites)); } catch {}
       buzz();
       applyOrderAndRecents();
+      applySearch(); // unpinning under the Pinned filter hides the tile now
       // Reorder moved the focused pin with its tile; keep focus on it.
       li.querySelector<HTMLButtonElement>('.pin')?.focus({ preventScroll: true });
       if (search.value.trim() === '') {
@@ -256,7 +257,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   });
   document.querySelector('.recents-clear')?.addEventListener('click', () => {
     recents = []; try { localStorage.removeItem(RECENTS_KEY); } catch {}
-    applyOrderAndRecents();
+    applyOrderAndRecents(); applySearch(); // Recent filter must empty too
     document.querySelector<HTMLElement>('#apps-heading')?.focus({ preventScroll: true });
   });
   copyBtn.addEventListener('click', async () => {
@@ -290,24 +291,28 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     applyOrderAndRecents();
   });
   window.addEventListener('storage', (e) => {
-    if (e.key === RECENTS_KEY || e.key === PREFS_KEY || e.key === FAVOURITES_KEY || e.key === null) { recents = loadRecents(); favourites = loadFavourites(); applyOrderAndRecents(); }
+    if (e.key === RECENTS_KEY || e.key === PREFS_KEY || e.key === FAVOURITES_KEY || e.key === null) { recents = loadRecents(); favourites = loadFavourites(); applyOrderAndRecents(); applySearch(); }
   });
   search.addEventListener('input', applyOrderAndRecents);
   const voiceBtn = document.querySelector<HTMLButtonElement>('.voice');
   let listening = false;
   let voiceRec: { stop?: () => void } | null = null;
+  let voiceGen = 0;
   voiceBtn?.addEventListener('click', () => {
     // Tap again stops listening instead of ignoring the tap.
-    if (listening) { try { voiceRec?.stop?.(); } catch {} listening = false; voiceBtn.setAttribute('aria-pressed', 'false'); voiceBtn.setAttribute('aria-label', 'Voice search'); status.hidden = true; return; }
+    if (listening) { voiceGen += 1; try { voiceRec?.stop?.(); } catch {} voiceRec = null; listening = false; voiceBtn.setAttribute('aria-pressed', 'false'); voiceBtn.setAttribute('aria-label', 'Voice search'); status.hidden = true; return; }
     const Rec = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (!Rec) { status.textContent = 'Voice search is not supported in this browser — type to search apps.'; status.hidden = false; search.focus(); return; }
     const rec = new Rec(); voiceRec = rec; rec.lang = document.documentElement.lang || 'en-IN';
-    const done = () => { listening = false; voiceRec = null; voiceBtn.setAttribute('aria-pressed', 'false'); voiceBtn.setAttribute('aria-label', 'Voice search'); };
-    rec.onresult = (e: any) => { search.value = String(e.results?.[0]?.[0]?.transcript ?? '').slice(0, 100); clear.hidden = search.value === ''; applySearch(); applyOrderAndRecents(); search.focus(); };
-    rec.onerror = () => { done(); status.textContent = 'Voice search unavailable — type to search apps.'; status.hidden = false; search.focus(); };
+    // Generation guard: a stopped session's late events must not clear
+    // or overwrite a newer listening session.
+    const gen = ++voiceGen;
+    const done = () => { if (gen !== voiceGen) return; listening = false; voiceRec = null; voiceBtn.setAttribute('aria-pressed', 'false'); voiceBtn.setAttribute('aria-label', 'Voice search'); };
+    rec.onresult = (e: any) => { if (gen !== voiceGen) return; search.value = String(e.results?.[0]?.[0]?.transcript ?? '').slice(0, 100); clear.hidden = search.value === ''; applySearch(); applyOrderAndRecents(); search.focus(); };
+    rec.onerror = () => { if (gen !== voiceGen) return; done(); status.textContent = 'Voice search unavailable — type to search apps.'; status.hidden = false; search.focus(); };
     rec.onend = done;
     try { listening = true; voiceBtn.setAttribute('aria-pressed', 'true'); voiceBtn.setAttribute('aria-label', 'Listening… say an app name'); status.textContent = 'Listening… say an app name.'; status.hidden = false; rec.start(); }
-    catch { done(); status.textContent = 'Voice search unavailable — type to search apps.'; status.hidden = false; search.focus(); }
+    catch { if (gen === voiceGen) { done(); status.textContent = 'Voice search unavailable — type to search apps.'; status.hidden = false; search.focus(); } }
   });
 
   document.querySelectorAll<HTMLButtonElement>('.filter-chips button').forEach((chipBtn) => {
@@ -322,7 +327,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
     const words = ['Search apps', 'Try GSpace…', 'Try Portfolio…', 'Try InkForge…', 'Try G Crew…'];
     let word = 0; let chars = words[0].length; let deleting = true; let timer = 0;
     const tick = () => {
-      if (search.value || document.hidden || loadPrefs().reduceMotion === 'true') { search.placeholder = 'Search apps'; timer = window.setTimeout(tick, 2000); return; }
+      if (search.value || document.hidden || loadPrefs().reduceMotion === 'true' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { search.placeholder = 'Search apps'; timer = window.setTimeout(tick, 2000); return; }
       const current = words[word % words.length];
       chars += deleting ? -1 : 1;
       if (chars <= 0) { deleting = false; word += 1; chars = 0; }
@@ -438,7 +443,7 @@ const { primary: configUrl, fallback: fallbackUrl } = resolveConfigUrls(import.m
   document.addEventListener('keydown', (event) => {
     const target = event.target as HTMLElement;
     if ((event.key.toLowerCase() === 'k' && (event.metaKey || event.ctrlKey) && !event.altKey && !event.repeat &&
-        !document.querySelector('.sheet-backdrop:not([hidden])')) ||
+        !document.querySelector('.sheet-backdrop:not([hidden])') && !document.querySelector('.account-panel')) ||
         (event.key === '/' && !event.metaKey && !event.ctrlKey && !event.altKey && !event.repeat && !event.isComposing &&
         !document.querySelector('.sheet-backdrop:not([hidden])') &&
         !document.querySelector('.account-panel') &&

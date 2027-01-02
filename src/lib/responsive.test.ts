@@ -162,3 +162,13 @@ test('no Admin/Super Admin words in visible legal/account copy (Ft: Boss/crew on
   assert.match(legal, /Boss or a crew lead can approve/);
   assert.doesNotMatch(read('./account.ts'), /'Hub admin'/);
 });
+
+test('pin/recents/storage re-filter; voice generation; saved new-tab live; share fallback', () => {
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /applySearch\(\); \/\/ unpinning under the Pinned filter/);
+  assert.match(grid, /voiceGen/);
+  assert.match(read('../components/SavedList.astro'), /addEventListener\('hub-prefs'/);
+  const base = read('../layouts/Base.astro');
+  assert.match(base, /AbortError/);
+  assert.match(base, /controllerchange/);
+});
