@@ -203,3 +203,20 @@ test('parity regression: FunctionPlot % modulo, log=log10, ln=natural (InkForge/
   assert.ok(Number.isNaN(viz.evalExpr('x%0', 1)));
   assert.match(viz.renderSvg('function-plot', { title: 't', expr: 'x%2', xmin: '-5', xmax: '5' }), /polyline|path/);
 });
+
+test('parity regression2: FunctionPlot sinh/cosh/tanh/min/max/pow/** (InkForge/GSpace/Portfolio)', () => {
+  assert.equal(viz.evalExpr('sinh(0)', 0), 0);
+  assert.equal(viz.evalExpr('cosh(0)', 0), 1);
+  assert.equal(viz.evalExpr('tanh(0)', 0), 0);
+  assert.equal(viz.evalExpr('min(x,2)', 3), 2);
+  assert.equal(viz.evalExpr('max(x,0)', -3), 0);
+  assert.equal(viz.evalExpr('pow(x,2)', 3), 9);
+  assert.equal(viz.evalExpr('pow(2,-2)', 0), 0.25);
+  assert.equal(viz.evalExpr('x**2', 3), 9);
+  assert.equal(viz.evalExpr('-x**2', 3), -9);
+  assert.equal(viz.evalExpr('5.+x', 3), 8);
+  assert.equal(viz.evalExpr('min(max(x,0),2)', 5), 2);
+  for (const bad of ['min(x)', 'sin(x,2)', 'pow(x)', 'pow(x,2,3)', 'x,2', 'min(x,)', 'max(,x)'])
+    assert.ok(Number.isNaN(viz.evalExpr(bad, 1)), `${bad} strict arity`);
+  assert.match(viz.renderSvg('function-plot', { title: 't', expr: 'tanh(x)+min(x,1)', xmin: '-5', xmax: '5' }), /polyline|path/);
+});

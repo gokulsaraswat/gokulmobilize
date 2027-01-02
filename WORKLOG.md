@@ -1,5 +1,7 @@
 # WORKLOG: gokulmobilize
 
+## 2027-01-03: parity regression2 (main, NO deploy)
+- FunctionPlot parity InkForge/GSpace/Portfolio: sinh/cosh/tanh + two-arg min/max/pow (strict arity, comma only between args) + ** power + 5. number now plot (were NaN blank). Core visualizers.js identical with G Crew. Invariants re-verified: GIF hold 2.5s/hover 2s scroll-cancel, GSpace first, notifications off default, no Admin/SuperAdmin public words. Nothing removed.
 ## 2027-01-03: parity regression (main, NO deploy)
 - FunctionPlot parity InkForge/GSpace regression7: % modulo works (was NaN blank plot), log=log10, ln=natural. Core visualizers.js identical with G Crew.
 - Sample-media mirror platform regression7: reverse kind-spoof (kind gif/video on .png/data:image/png hid custom image behind hold/hover + SAMPLE poster) fixed, unknown ext keeps stored kind; https loopback/private/link-local/intranet hosts + port 0 + dead labels rejected, canonical base64 only. GIF hold 2.5s/hover 2s + notifications off unchanged. Tests 143/143. Nothing removed.

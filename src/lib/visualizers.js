@@ -27,7 +27,7 @@ export const VISUALIZERS = [
   { id: "graph", name: "Graph", category: "graph", blurb: "Nodes and edges; A->B draws an arrow.",
     sample: { title: "Services", nodes: "Web,API,DB,Cache,Queue", edges: "Web->API,API->DB,API->Cache,API->Queue" },
     fields: [["title", "Title"], ["nodes", "Nodes (comma list)"], ["edges", "Edges (A-B or A->B, …)"]] },
-  { id: "function-plot", name: "FunctionPlot", category: "math", blurb: "Plot f(x): sin, cos, tan, sqrt, abs, exp, log, ^, pi, e.",
+  { id: "function-plot", name: "FunctionPlot", category: "math", blurb: "Plot f(x): sin, cos, tan, sinh, sqrt, abs, exp, log, min, max, pow, ^, pi, e.",
     sample: { title: "sin(x)", expr: "sin(x)", xmin: "-6.28", xmax: "6.28" },
     fields: [["title", "Title"], ["expr", "f(x) expression"], ["xmin", "x min"], ["xmax", "x max"]] },
   { id: "algorithm", name: "Algorithm", category: "code", blurb: "Step through sorting / searching, bar by bar.",
@@ -215,10 +215,11 @@ export function parseCompare(data) {
 }
 
 /* Safe f(x): recursive descent, no eval, bounded length/depth. */
-const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs, exp: Math.exp, log: Math.log10, ln: Math.log, floor: Math.floor, ceil: Math.ceil, round: Math.round };
+const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, sqrt: Math.sqrt, abs: Math.abs, exp: Math.exp, log: Math.log10, ln: Math.log, floor: Math.floor, ceil: Math.ceil, round: Math.round };
+const FUNCS2 = { min: Math.min, max: Math.max, pow: Math.pow }; // two-arg, comma only between args (platform/InkForge/Portfolio parity)
 export function evalExpr(expr, x) {
   const src = String(expr ?? "").slice(0, 120).toLowerCase().replace(/\s+/g, "");
-  if (!src || /[^0-9xpiea-z+\-*/%^().]/.test(src)) return NaN;
+  if (!src || /[^0-9xpiea-z+\-*/%^().,]/.test(src)) return NaN;
   let pos = 0;
   const peek = () => src[pos];
   function parseExpr(depth) {
@@ -240,13 +241,14 @@ export function evalExpr(expr, x) {
     if (peek() === "-") { pos++; return -parseFactor(depth + 1); }
     if (peek() === "+") { pos++; return parseFactor(depth + 1); }
     let v = parseAtom(depth + 1);
-    if (peek() === "^") { pos++; v = Math.pow(v, parseFactor(depth + 1)); }
+    if (src.startsWith("**", pos)) { pos += 2; v = Math.pow(v, parseFactor(depth + 1)); }
+    else if (peek() === "^") { pos++; v = Math.pow(v, parseFactor(depth + 1)); }
     return v;
   }
   function parseAtom(depth) {
     if (depth > 24) throw new Error("deep");
     if (peek() === "(") { pos++; const v = parseExpr(depth + 1); if (peek() !== ")") throw new Error("paren"); pos++; return v; }
-    const numMatch = src.slice(pos).match(/^\d*\.?\d+(e[+-]?\d+)?/);
+    const numMatch = src.slice(pos).match(/^(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?/);
     if (numMatch) { pos += numMatch[0].length; return Number(numMatch[0]); }
     const word = src.slice(pos).match(/^[a-z]+/);
     if (word) {
@@ -254,8 +256,12 @@ export function evalExpr(expr, x) {
       if (word[0] === "x") return x;
       if (word[0] === "pi") return Math.PI;
       if (word[0] === "e") return Math.E;
-      const fn = FUNCS[word[0]];
-      if (fn && peek() === "(") { pos++; const v = parseExpr(depth + 1); if (peek() !== ")") throw new Error("paren"); pos++; return fn(v); }
+      const fn = FUNCS[word[0]], fn2 = FUNCS2[word[0]];
+      if ((fn || fn2) && peek() === "(") {
+        pos++; const v = parseExpr(depth + 1);
+        if (fn2) { if (peek() !== ",") throw new Error("args"); pos++; const w = parseExpr(depth + 1); if (peek() !== ")") throw new Error("paren"); pos++; return fn2(v, w); }
+        if (peek() !== ")") throw new Error("paren"); pos++; return fn(v);
+      }
       throw new Error("word");
     }
     throw new Error("atom");
