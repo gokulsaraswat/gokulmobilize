@@ -19,6 +19,51 @@ test('9 canonical visualizers render + snippet; chart types all work', () => {
   assert.ok(Number.isNaN(viz.evalExpr('x;evil()', 1)));
 });
 
+
+test("canonical MDX snippet parity (platform registry) + legacy aliases accepted, never emitted", () => {
+  const byId = Object.fromEntries(viz.VISUALIZERS.map((d) => [d.id, viz.snippetFor(d.id, d.sample)]));
+  assert.match(byId.chart, /^<Chart type="bar" title="[^"]+" data="[^"]+" unit="points" \/>$/);
+  assert.match(byId.graph, /^<Graph title="[^"]+" nodes="[^"]+" edges="Web-API,[^"]+" \/>$/);
+  assert.match(byId["function-plot"], /^<FunctionPlot title="[^"]+" expr="sin\(x\)" xmin="-6\.28" xmax="6\.28" \/>$/);
+  assert.equal(byId.algorithm, '<Algorithm title="Bubble sort" type="bubble" data="5,2,8,1,9,3" />');
+  assert.match(byId.playground, /^<Playground title="[^"]+" lang="js">\n[\s\S]+\n<\/Playground>$/);
+  assert.match(byId.heatmap, /^<Heatmap title="[^"]+" data="Mon:3,Tue:5[^"]*" unit="commits" \/>$/);
+  assert.match(byId.tree, /^<Tree title="Platform">\nGokul\n {2}Portfolio\n {4}Blog[\s\S]*\n<\/Tree>$/);
+  assert.match(byId.stats, /^<Stats title="[^"]+" data="[^"]+" \/>$/);
+  assert.equal(byId.compare, '<Compare title="Before vs after" before="https://example.com/before.png" after="https://example.com/after.png" beforeLabel="Before" afterLabel="After" />');
+  assert.match(viz.externalSnippet(viz.EXTERNAL_VISUALIZERS[0]), /^<Visualizer provider="desmos" url="https:\/\/[^"]+" title="[^"]+" \/>$/);
+  for (const s of Object.values(byId)) assert.ok(!/algorithm=|values=|left=|right=|->/.test(s), s);
+  // Canonical algorithm types incl. search target; legacy *-sort/values still parse.
+  assert.deepEqual(viz.ALGORITHMS, ["bubble", "selection", "insertion", "quick", "binary-search", "linear-search"]);
+  assert.equal(viz.snippetFor("algorithm", { title: "T", type: "binary-search", data: "5,2,9,1", target: "9" }),
+    '<Algorithm title="T" type="binary-search" data="5,2,9,1" target="9" />');
+  assert.equal(viz.snippetFor("algorithm", { title: "T", algorithm: "bubble-sort", values: "5,2,9,1" }),
+    '<Algorithm title="T" type="bubble" data="5,2,9,1" />');
+  for (const t of ["bubble", "selection", "insertion", "quick", "bubble-sort"])
+    assert.deepEqual(viz.sortSteps([5, 2, 8, 1], t).at(-1).arr, [1, 2, 5, 8], t);
+  assert.deepEqual(viz.sortSteps([5, 2, 9, 1], "binary-search", 9).at(-1), { arr: [1, 2, 5, 9], hi: [3] });
+  assert.deepEqual(viz.sortSteps([5, 2, 9, 1], "linear-search", 9).at(-1).hi, [2]);
+  // Tree: canonical indented children; legacy Parent:Child|… converts + renders.
+  assert.deepEqual(viz.parseTree("Root\n  A\n  B\n    Leaf").roots, ["Root"]);
+  assert.equal(viz.snippetFor("tree", { title: "T", data: "A:B|C;B:D" }), "<Tree title=\"T\">\nA\n  B\n    D\n  C\n</Tree>");
+  assert.match(viz.renderSvg("tree", { title: "T", children: "Root\n  A" }), /^<svg /);
+  // Compare/Heatmap/Graph legacy input renders + emits canonical only.
+  assert.match(viz.snippetFor("compare", { title: "T", left: "Old", right: "New", data: "Speed:40:85" }),
+    /before="https:\/\//);
+  assert.ok(viz.renderSvg("compare", { title: "T", left: "Old", right: "New", data: "Speed:40:85" }).includes("Speed"));
+  assert.equal(viz.snippetFor("heatmap", { title: "T", data: "Mon:1,3;Tue:2,4" }),
+    '<Heatmap title="T" data="Mon1:1,Mon2:3,Tue1:2,Tue2:4" />');
+  // Stored slice-D overrides migrate to canonical keys on read.
+  const s = viz.normalizeVizSettings({ overrides: {
+    algorithm: { algorithm: "quick", values: "3,1" }, tree: { data: "A:B|C" },
+    compare: { left: "Old", data: "Speed:40:85" } } });
+  const av = viz.valuesFor(viz.VISUALIZERS.find((d) => d.id === "algorithm"), s);
+  assert.equal(av.type, "quick"); assert.equal(av.data, "3,1"); assert.ok(!("values" in av));
+  assert.equal(viz.valuesFor(viz.VISUALIZERS.find((d) => d.id === "tree"), s).children, "A\n  B\n  C");
+  const cv = viz.valuesFor(viz.VISUALIZERS.find((d) => d.id === "compare"), s);
+  assert.equal(cv.beforeLabel, "Old"); assert.ok(!("before" in cv));
+});
+
 test('curated external: embed-or-website + Visualizer MDX + search', () => {
   assert.ok(viz.EXTERNAL_VISUALIZERS.length >= 12);
   assert.ok(viz.EXTERNAL_VISUALIZERS.some((i: { embed: string | null }) => i.embed));

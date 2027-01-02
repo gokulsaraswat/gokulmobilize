@@ -118,7 +118,7 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
     section.append(head, el("p", "viz-blurb", def.blurb), preview, el("p", "viz-summary", dataSummary(def.id, v)));
 
     if (def.id === "algorithm") {
-      const total = sortSteps(parseNumbers(v.values), v.algorithm).length - 1;
+      const total = sortSteps(parseNumbers(v.data ?? v.values), v.type ?? v.algorithm, v.target).length - 1;
       if (total > 0) {
         const row = el("label", "viz-step", "Step");
         const range = el("input"); range.type = "range"; range.min = "0"; range.max = String(total);
@@ -172,12 +172,12 @@ export function mountVisualizers(root, { storageKey, onSave = null, saveLabel = 
         wrap.append(select); return wrap;
       };
       if (def.id === "chart") form.append(selectField("Chart type", "type", CHART_TYPES));
-      if (def.id === "algorithm") form.append(selectField("Algorithm", "algorithm", ALGORITHMS));
+      if (def.id === "algorithm") form.append(selectField("Algorithm", "type", ALGORITHMS));
       for (const [key, label] of def.fields) {
         const wrap = el("label", "", label);
-        const input = key === "code" ? el("textarea") : el("input");
-        if (key !== "code") input.type = "text";
-        if (key === "code") input.rows = 4;
+        const input = key === "code" || key === "children" ? el("textarea") : el("input");
+        if (key !== "code" && key !== "children") input.type = "text";
+        if (key === "code" || key === "children") input.rows = 4;
         input.value = v[key] ?? "";
         input.addEventListener("input", () => setValue(key, input.value));
         wrap.append(input); form.append(wrap);

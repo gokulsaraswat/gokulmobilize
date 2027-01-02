@@ -15,7 +15,10 @@ export function parseHeatmap(data: unknown): { label: string; cells: number[] }[
 export function parseTree(data: unknown): { children: Map<string, string[]>; roots: string[] };
 export function parseCompare(data: unknown): { label: string; left: number; right: number }[];
 export function evalExpr(expr: unknown, x: number): number;
-export function sortSteps(values: number[], algorithm?: string): { arr: number[]; hi: number[] }[];
+export function canonicalAlgorithm(v?: string | VizValues): string;
+export function treeToLines(data: unknown): string;
+export function sortSteps(values: number[], algorithm?: string, target?: string | number): { arr: number[]; hi: number[] }[];
+export const algorithmSteps: typeof sortSteps;
 export function snippetFor(id: string, v?: VizValues): string;
 export function externalSnippet(item: ExternalVisualizer): string;
 export function validExternalUrl(url: unknown): string | null;

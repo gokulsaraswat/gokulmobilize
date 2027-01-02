@@ -5,37 +5,49 @@
  * an explicit click; sites that block framing keep an "Open website" path. */
 
 export const CHART_TYPES = ["bar", "line", "area", "pie", "donut", "scatter"];
-export const ALGORITHMS = ["bubble-sort", "selection-sort", "insertion-sort"];
+export const ALGORITHMS = ["bubble", "selection", "insertion", "quick", "binary-search", "linear-search"];
+/* Canonical MDX props (platform registry / Portfolio / InkForge parity):
+ * Algorithm{title,type,data,target} Tree{title,children indented lines}
+ * Compare{title,before,after,beforeLabel,afterLabel} Chart{type,title,data,unit}
+ * Graph{title,nodes,edges} FunctionPlot{title,expr,xmin,xmax}
+ * Playground{title,lang,children} Heatmap/Stats{title,data,unit}
+ * Visualizer{provider,url,title}. Slice-D props (algorithm/values,
+ * Tree data, Compare left/right/data, Heatmap row matrix, Graph A->B)
+ * stay accepted as legacy aliases in parsers/settings, never emitted. */
+export function canonicalAlgorithm(v = {}) {
+  const raw = String((typeof v === "string" ? v : v.type ?? v.algorithm) ?? "").trim().toLowerCase().replace(/-sort$/, "");
+  return ALGORITHMS.includes(raw) ? raw : "bubble";
+}
 export const VIZ_CATEGORIES = ["all", "charts", "graph", "math", "code", "data", "external"];
 
 export const VISUALIZERS = [
   { id: "chart", name: "Chart", category: "charts", blurb: "Bar, line, area, pie, donut or scatter from Label:value data.",
-    sample: { title: "Scores", type: "bar", data: "Java:80,Spring:90,Kafka:65,Redis:72" },
-    fields: [["title", "Title"], ["data", "Data (Label:value, …)"]] },
+    sample: { title: "Scores", type: "bar", data: "Java:80,Spring:90,Kafka:65,Redis:72", unit: "points" },
+    fields: [["title", "Title"], ["data", "Data (Label:value, …)"], ["unit", "Unit (optional)"]] },
   { id: "graph", name: "Graph", category: "graph", blurb: "Nodes and edges; A->B draws an arrow.",
     sample: { title: "Services", nodes: "Web,API,DB,Cache,Queue", edges: "Web->API,API->DB,API->Cache,API->Queue" },
     fields: [["title", "Title"], ["nodes", "Nodes (comma list)"], ["edges", "Edges (A-B or A->B, …)"]] },
   { id: "function-plot", name: "FunctionPlot", category: "math", blurb: "Plot f(x): sin, cos, tan, sqrt, abs, exp, log, ^, pi, e.",
     sample: { title: "sin(x)", expr: "sin(x)", xmin: "-6.28", xmax: "6.28" },
     fields: [["title", "Title"], ["expr", "f(x) expression"], ["xmin", "x min"], ["xmax", "x max"]] },
-  { id: "algorithm", name: "Algorithm", category: "code", blurb: "Step through a sorting algorithm, bar by bar.",
-    sample: { title: "Bubble sort", algorithm: "bubble-sort", values: "5,2,8,1,9,3" },
-    fields: [["title", "Title"], ["values", "Values (comma list)"]] },
+  { id: "algorithm", name: "Algorithm", category: "code", blurb: "Step through sorting / searching, bar by bar.",
+    sample: { title: "Bubble sort", type: "bubble", data: "5,2,8,1,9,3", target: "" },
+    fields: [["title", "Title"], ["data", "Data (comma list)"], ["target", "Target (search types)"]] },
   { id: "playground", name: "Playground", category: "code", blurb: "Runnable snippet card; runs sandboxed on tap only.",
     sample: { title: "Hello JS", lang: "js", code: "const xs = [3, 1, 4];\nconsole.log(xs.sort().join(','));" },
     fields: [["title", "Title"], ["lang", "Language"], ["code", "Code"]] },
-  { id: "heatmap", name: "Heatmap", category: "data", blurb: "Rows of intensity cells: Row:1,2,3;Next:…",
-    sample: { title: "Study heat", data: "Mon:1,3,2,4;Tue:2,4,3,5;Wed:0,2,5,3" },
-    fields: [["title", "Title"], ["data", "Data (Row:1,2,3;…)"]] },
-  { id: "tree", name: "Tree", category: "graph", blurb: "Parent:Child|Child;Child:Leaf hierarchy.",
-    sample: { title: "Platform", data: "Gokul:Portfolio|GSpace|InkForge;Portfolio:Blog|Courses" },
-    fields: [["title", "Title"], ["data", "Data (Parent:Child|Child;…)"]] },
+  { id: "heatmap", name: "Heatmap", category: "data", blurb: "Intensity cells from Label:value data.",
+    sample: { title: "Study heat", data: "Mon:3,Tue:5,Wed:2,Thu:4,Fri:6", unit: "commits" },
+    fields: [["title", "Title"], ["data", "Data (Label:value, …)"], ["unit", "Unit (optional)"]] },
+  { id: "tree", name: "Tree", category: "graph", blurb: "Indented lines, 2 spaces per level.",
+    sample: { title: "Platform", children: "Gokul\n  Portfolio\n    Blog\n    Courses\n  GSpace\n  InkForge" },
+    fields: [["title", "Title"], ["children", "Tree (indented lines)"]] },
   { id: "stats", name: "Stats", category: "data", blurb: "Big-number row from Label:value data.",
     sample: { title: "At a glance", data: "Apps:5,Projects:12,Stars:340", unit: "" },
     fields: [["title", "Title"], ["data", "Data (Label:value, …)"], ["unit", "Unit (optional)"]] },
-  { id: "compare", name: "Compare", category: "charts", blurb: "Paired bars: Label:left:right per row.",
-    sample: { title: "Before vs after", left: "Before", right: "After", data: "Speed:40:85,Cost:70:45,Errors:60:15" },
-    fields: [["title", "Title"], ["left", "Left label"], ["right", "Right label"], ["data", "Data (Label:left:right, …)"]] },
+  { id: "compare", name: "Compare", category: "charts", blurb: "Before / after image slider (https images).",
+    sample: { title: "Before vs after", before: "https://example.com/before.png", after: "https://example.com/after.png", beforeLabel: "Before", afterLabel: "After" },
+    fields: [["title", "Title"], ["before", "Before image (https)"], ["after", "After image (https)"], ["beforeLabel", "Before label"], ["afterLabel", "After label"]] },
 ];
 
 /** Curated external visualizers. embed = known frame-friendly entry point,
@@ -88,7 +100,9 @@ export function parseGraph(nodes, edges) {
   return { names, links };
 }
 export function parseHeatmap(data) {
-  return clampList(String(data ?? "").split(";").map((row) => {
+  const src = String(data ?? "");
+  if (!src.includes(";")) return parsePairs(src).map((p) => ({ label: p.label, cells: [p.value] }));
+  return clampList(src.split(";").map((row) => {
     const i = row.indexOf(":");
     if (i < 0) return null;
     const label = row.slice(0, i).trim().slice(0, 24);
@@ -97,17 +111,50 @@ export function parseHeatmap(data) {
   }).filter(Boolean), 12);
 }
 export function parseTree(data) {
+  const src = String(data ?? "");
   const children = new Map();
-  for (const part of String(data ?? "").split(";")) {
-    const i = part.indexOf(":");
-    if (i < 0) continue;
-    const parent = part.slice(0, i).trim().slice(0, 32);
-    const kids = clampList(part.slice(i + 1).split("|").map((s) => s.trim().slice(0, 32)).filter(Boolean), 10);
-    if (parent && kids.length) children.set(parent, kids);
+  const add = (parent, kid) => {
+    if (!children.has(parent)) children.set(parent, []);
+    if (kid && !children.get(parent).includes(kid) && children.get(parent).length < 10) children.get(parent).push(kid);
+  };
+  if (src.includes("|") || src.includes(";") || (!src.includes("\n") && src.includes(":"))) {
+    // Legacy slice-D alias: Parent:Child|Child;Child:Leaf
+    for (const part of src.split(";")) {
+      const i = part.indexOf(":");
+      if (i < 0) continue;
+      const parent = part.slice(0, i).trim().slice(0, 32);
+      const kids = clampList(part.slice(i + 1).split("|").map((x) => x.trim().slice(0, 32)).filter(Boolean), 10);
+      if (parent && kids.length) kids.forEach((kid) => add(parent, kid));
+    }
+  } else {
+    // Canonical: indented lines, 2 spaces (or a tab) per level.
+    const stack = [];
+    for (const line of clampList(src.split("\n"), 60)) {
+      if (!line.trim()) continue;
+      const indent = line.match(/^[ \t]*/)[0].replace(/\t/g, "  ").length;
+      const depth = Math.min(Math.floor(indent / 2), 8);
+      const name = line.trim().slice(0, 32);
+      while (stack.length && stack[stack.length - 1].depth >= depth) stack.pop();
+      if (stack.length) add(stack[stack.length - 1].name, name);
+      else if (!children.has(name)) children.set(name, children.get(name) ?? []);
+      stack.push({ name, depth });
+    }
   }
   const childSet = new Set([...children.values()].flat());
   const roots = [...children.keys()].filter((k) => !childSet.has(k));
   return { children, roots: roots.length ? roots : [...children.keys()].slice(0, 1) };
+}
+export function treeToLines(data) {
+  const { children, roots } = parseTree(data);
+  const lines = [], seen = new Set();
+  const walk = (name, depth) => {
+    if (seen.has(name) || lines.length >= 60) return;
+    seen.add(name);
+    lines.push(`${"  ".repeat(depth)}${name}`);
+    (children.get(name) ?? []).forEach((kid) => walk(kid, depth + 1));
+  };
+  roots.forEach((r) => walk(r, 0));
+  return lines.join("\n");
 }
 export function parseCompare(data) {
   return clampList(String(data ?? "").split(",").map((part) => {
@@ -172,38 +219,85 @@ export function evalExpr(expr, x) {
   } catch { return NaN; }
 }
 
-export function sortSteps(values, algorithm = "bubble-sort") {
+export function sortSteps(values, algorithm = "bubble", target) {
+  const type = canonicalAlgorithm(algorithm);
   const a = [...values].slice(0, 16);
+  if (type === "binary-search" || type === "linear-search") {
+    const arr = type === "binary-search" ? [...a].sort((x, y) => x - y) : a;
+    const goal = Number(target);
+    const steps = [{ arr: [...arr], hi: [] }];
+    if (type === "linear-search") {
+      for (let i = 0; i < arr.length; i++) { steps.push({ arr: [...arr], hi: [i] }); if (arr[i] === goal) break; }
+    } else {
+      let lo = 0, hi = arr.length - 1;
+      while (lo <= hi) {
+        const mid = Math.floor((lo + hi) / 2);
+        steps.push({ arr: [...arr], hi: [mid] });
+        if (arr[mid] === goal) break;
+        if (arr[mid] < goal) lo = mid + 1; else hi = mid - 1;
+      }
+    }
+    return steps.slice(0, 120);
+  }
   const steps = [{ arr: [...a], hi: [] }];
   const swap = (i, j) => { [a[i], a[j]] = [a[j], a[i]]; steps.push({ arr: [...a], hi: [i, j] }); };
-  if (algorithm === "selection-sort") {
+  if (type === "selection") {
     for (let i = 0; i < a.length; i++) { let m = i; for (let j = i + 1; j < a.length; j++) if (a[j] < a[m]) m = j; if (m !== i) swap(i, m); }
-  } else if (algorithm === "insertion-sort") {
+  } else if (type === "insertion") {
     for (let i = 1; i < a.length; i++) { let j = i; while (j > 0 && a[j] < a[j - 1]) { swap(j, j - 1); j--; } }
+  } else if (type === "quick") {
+    const qs = (lo, hi) => {
+      if (lo >= hi) return;
+      const pivot = a[hi]; let i = lo;
+      for (let j = lo; j < hi; j++) if (a[j] < pivot) { if (i !== j) swap(i, j); i++; }
+      if (i !== hi) swap(i, hi);
+      qs(lo, i - 1); qs(i + 1, hi);
+    };
+    qs(0, a.length - 1);
   } else {
     for (let end = a.length - 1; end > 0; end--) for (let i = 0; i < end; i++) if (a[i] > a[i + 1]) swap(i, i + 1);
   }
   return steps.slice(0, 120);
 }
+export const algorithmSteps = sortSteps;
 
 /* ---- MDX snippets (canonical props) ---- */
 export function snippetFor(id, v = {}) {
   const t = attr(v.title);
+  const unit = v.unit ? ` unit="${attr(v.unit)}"` : "";
   switch (id) {
-    case "chart": return `<Chart type="${CHART_TYPES.includes(v.type) ? v.type : "bar"}" title="${t}" data="${attr(v.data)}" />`;
-    case "graph": return `<Graph title="${t}" nodes="${attr(v.nodes)}" edges="${attr(v.edges)}" />`;
+    case "chart": return `<Chart type="${CHART_TYPES.includes(v.type) ? v.type : "bar"}" title="${t}" data="${attr(v.data)}"${unit} />`;
+    case "graph": return `<Graph title="${t}" nodes="${attr(v.nodes)}" edges="${attr(String(v.edges ?? "").replace(/->/g, "-"))}" />`;
     case "function-plot": return `<FunctionPlot title="${t}" expr="${attr(v.expr)}" xmin="${attr(v.xmin)}" xmax="${attr(v.xmax)}" />`;
-    case "algorithm": return `<Algorithm title="${t}" algorithm="${ALGORITHMS.includes(v.algorithm) ? v.algorithm : "bubble-sort"}" values="${attr(v.values)}" />`;
-    case "playground": return `<Playground title="${t}" lang="${attr(v.lang || "js")}">\n${String(v.code ?? "").slice(0, 2000)}\n</Playground>`;
-    case "heatmap": return `<Heatmap title="${t}" data="${attr(v.data)}" />`;
-    case "tree": return `<Tree title="${t}" data="${attr(v.data)}" />`;
-    case "stats": return `<Stats title="${t}" data="${attr(v.data)}"${v.unit ? ` unit="${attr(v.unit)}"` : ""} />`;
-    case "compare": return `<Compare title="${t}" left="${attr(v.left)}" right="${attr(v.right)}" data="${attr(v.data)}" />`;
+    case "algorithm": {
+      const type = canonicalAlgorithm(v);
+      const target = type.includes("search") && String(v.target ?? "").trim() !== "" ? ` target="${attr(v.target)}"` : "";
+      return `<Algorithm title="${t}" type="${type}" data="${attr(v.data ?? v.values)}"${target} />`;
+    }
+    case "playground": return `<Playground title="${t}" lang="${["js", "html", "css"].includes(v.lang) ? v.lang : "js"}">\n${String(v.code ?? v.children ?? "").slice(0, 2000)}\n</Playground>`;
+    case "heatmap": {
+      // Legacy row matrix expands to canonical Label:value cells (values kept).
+      const data = String(v.data ?? "").includes(";")
+        ? parseHeatmap(v.data).flatMap((r) => r.cells.map((c, i) => `${r.label}${i + 1}:${c}`)).join(",")
+        : v.data;
+      return `<Heatmap title="${t}" data="${attr(data)}"${unit} />`;
+    }
+    case "tree": {
+      const lines = v.children ?? (v.data ? treeToLines(v.data) : "");
+      const body = String(lines).split("\n").map((line) => esc(line.replace(/\t/g, "  "))).join("\n");
+      return `<Tree title="${t}">\n${body}\n</Tree>`;
+    }
+    case "stats": return `<Stats title="${t}" data="${attr(v.data)}"${unit} />`;
+    case "compare": {
+      const before = validExternalUrl(v.before) ?? "https://example.com/before.png";
+      const after = validExternalUrl(v.after) ?? "https://example.com/after.png";
+      return `<Compare title="${t}" before="${attr(before)}" after="${attr(after)}" beforeLabel="${attr(v.beforeLabel ?? v.left ?? "Before")}" afterLabel="${attr(v.afterLabel ?? v.right ?? "After")}" />`;
+    }
     default: return "";
   }
 }
 export function externalSnippet(item) {
-  return `<Visualizer provider="${attr(item.id)}" title="${attr(item.name)}" url="${attr(item.url)}" />`;
+  return `<Visualizer provider="${attr(item.id)}" url="${attr(item.url)}" title="${attr(item.name)}" />`;
 }
 export function validExternalUrl(url) {
   try {
@@ -225,7 +319,7 @@ export function normalizeVizSettings(raw) {
     for (const [id, v] of Object.entries(s.overrides)) {
       if (!ids.has(id) || !v || typeof v !== "object") continue;
       const clean = {};
-      for (const [k, val] of Object.entries(v)) if (typeof val === "string") clean[k] = cleanText(val, k === "code" ? 2000 : 400);
+      for (const [k, val] of Object.entries(v)) if (typeof val === "string") clean[k] = cleanText(val, k === "code" || k === "children" ? 2000 : 400);
       if (Object.keys(clean).length) overrides[id] = clean;
     }
   }
@@ -249,7 +343,23 @@ export function orderedVisualizers(settings) {
   return [...VISUALIZERS].sort((a, b) => (rank.get(a.id) ?? 99) - (rank.get(b.id) ?? 99));
 }
 export function valuesFor(def, settings) {
-  return { ...def.sample, ...(settings?.overrides?.[def.id] ?? {}) };
+  const override = settings?.overrides?.[def.id] ?? {};
+  const v = { ...def.sample, ...override };
+  // Legacy slice-D overrides migrate to canonical keys on read (kept working).
+  if (def.id === "algorithm") {
+    if (override.type === undefined && override.algorithm !== undefined) v.type = canonicalAlgorithm(override);
+    if (override.data === undefined && override.values !== undefined) v.data = override.values;
+    delete v.algorithm; delete v.values;
+  }
+  if (def.id === "tree" && override.children === undefined && override.data !== undefined) { v.children = treeToLines(override.data); delete v.data; }
+  if (def.id === "compare") {
+    if (override.beforeLabel === undefined && override.left !== undefined) v.beforeLabel = override.left;
+    if (override.afterLabel === undefined && override.right !== undefined) v.afterLabel = override.right;
+    if (override.data !== undefined && override.before === undefined && override.after === undefined) { delete v.before; delete v.after; }
+    delete v.left; delete v.right;
+  }
+  if (def.id === "playground" && override.code === undefined && override.children !== undefined) v.code = override.children;
+  return v;
 }
 export function allExternal(settings) {
   return [...EXTERNAL_VISUALIZERS, ...(settings?.customExternal ?? [])];
@@ -368,9 +478,9 @@ function functionSvg(v) {
 }
 
 function algorithmSvg(v, stepIndex = -1) {
-  const values = parseNumbers(v.values);
+  const values = parseNumbers(v.data ?? v.values);
   if (!values.length) return emptySvg(v.title || "Algorithm");
-  const steps = sortSteps(values, v.algorithm);
+  const steps = sortSteps(values, canonicalAlgorithm(v), v.target);
   const idx = stepIndex < 0 ? steps.length - 1 : Math.min(stepIndex, steps.length - 1);
   const { arr, hi } = steps[idx];
   const max = Math.max(...arr.map(Math.abs), 1);
@@ -378,17 +488,28 @@ function algorithmSvg(v, stepIndex = -1) {
   const body = axis + arr.map((value, i) => {
     const h = (Math.abs(value) / max) * ih;
     return `<rect x="${(PAD + step * i + 3).toFixed(1)}" y="${(H - PAD - h).toFixed(1)}" width="${Math.max(step - 6, 4).toFixed(1)}" height="${h.toFixed(1)}" rx="3" fill="${hi.includes(i) ? PALETTE[4] : PALETTE[0]}" opacity=".9"/>` + labelText(PAD + step * (i + 0.5), H - PAD + 15, String(value));
-  }).join("") + labelText(160, 18, `step ${idx} / ${steps.length - 1}`);
+  }).join("") + labelText(160, 18, `${canonicalAlgorithm(v)}${String(v.target ?? "").trim() !== "" && canonicalAlgorithm(v).includes("search") ? ` target ${v.target}` : ""} · step ${idx} / ${steps.length - 1}`);
   return svgWrap(`${v.title}: ${arr.join(", ")}`, body);
 }
 
 function heatmapSvg(v) {
   const rows = parseHeatmap(v.data);
   if (!rows.length) return emptySvg(v.title || "Heatmap");
-  const cols = Math.max(...rows.map((r) => r.cells.length));
   const max = Math.max(...rows.flatMap((r) => r.cells.map(Math.abs)), 1);
-  const cw = Math.min(44, (W - 76) / cols), ch = Math.min(34, (H - 30) / rows.length);
   let body = "";
+  if (rows.every((r) => r.cells.length === 1)) {
+    const cw = Math.min(52, (W - 24) / rows.length);
+    rows.forEach((row, i) => {
+      const x = 12 + i * cw, cell = row.cells[0];
+      body += `<rect x="${x.toFixed(1)}" y="52" width="${(cw - 5).toFixed(1)}" height="56" rx="6" fill="${PALETTE[0]}" opacity="${(0.14 + 0.82 * (Math.abs(cell) / max)).toFixed(2)}"><title>${esc(row.label)}: ${cell}${esc(v.unit ? ` ${v.unit}` : "")}</title></rect>`;
+      body += `<text x="${(x + cw / 2 - 2).toFixed(1)}" y="84" text-anchor="middle" font-size="13" font-weight="650" fill="currentColor">${cell}</text>`;
+      body += labelText(x + cw / 2 - 2, 128, row.label);
+    });
+    if (v.unit) body += labelText(160, 152, v.unit);
+    return svgWrap(`${v.title} heatmap: ${rows.map((r) => `${r.label} ${r.cells[0]}`).join(", ")}`, body);
+  }
+  const cols = Math.max(...rows.map((r) => r.cells.length));
+  const cw = Math.min(44, (W - 76) / cols), ch = Math.min(34, (H - 30) / rows.length);
   rows.forEach((row, r) => {
     body += labelText(62, 34 + r * ch + ch / 2, row.label, "end");
     row.cells.forEach((cell, c) => {
@@ -400,7 +521,7 @@ function heatmapSvg(v) {
 }
 
 function treeSvg(v) {
-  const { children, roots } = parseTree(v.data);
+  const { children, roots } = parseTree(v.children ?? v.data);
   if (!roots.length) return emptySvg(v.title || "Tree");
   const levels = [];
   const seen = new Set();
@@ -434,19 +555,33 @@ function statsSvg(v) {
 }
 
 function compareSvg(v) {
+  const before = validExternalUrl(v.before), after = validExternalUrl(v.after);
+  if (before && after) {
+    const bl = v.beforeLabel ?? v.left ?? "Before", al = v.afterLabel ?? v.right ?? "After";
+    const host = (u) => { try { const x = new URL(u); return `${x.hostname}${x.pathname}`.slice(0, 34); } catch { return u.slice(0, 34); } };
+    const body = `<rect x="14" y="22" width="146" height="122" rx="10" fill="${PALETTE[3]}" opacity=".32"/>`
+      + `<rect x="160" y="22" width="146" height="122" rx="10" fill="${PALETTE[0]}" opacity=".32"/>`
+      + `<line x1="160" y1="22" x2="160" y2="144" stroke="currentColor" stroke-width="2.5"/>`
+      + `<circle cx="160" cy="83" r="13" fill="currentColor"/><text x="160" y="88" text-anchor="middle" font-size="12" fill="var(--viz-bg,#fff)">⇔</text>`
+      + labelText(87, 44, bl) + labelText(233, 44, al)
+      + labelText(87, 132, host(before)) + labelText(233, 132, host(after))
+      + labelText(160, 166, "Before / after slider — images load in the MDX page");
+    return svgWrap(`${v.title}: ${bl} (${before}) vs ${al} (${after})`, body);
+  }
   const rows = parseCompare(v.data);
   if (!rows.length) return emptySvg(v.title || "Compare");
+  const left = v.beforeLabel ?? v.left ?? "Left", right = v.afterLabel ?? v.right ?? "Right";
   const max = Math.max(...rows.flatMap((r) => [Math.abs(r.left), Math.abs(r.right)]), 1);
   const rh = Math.min(38, (H - 44) / rows.length);
-  let body = `<rect x="96" y="10" width="10" height="10" rx="2" fill="${PALETTE[3]}"/>` + labelText(112, 19, v.left || "Left", "start")
-    + `<rect x="176" y="10" width="10" height="10" rx="2" fill="${PALETTE[0]}"/>` + labelText(192, 19, v.right || "Right", "start");
+  let body = `<rect x="96" y="10" width="10" height="10" rx="2" fill="${PALETTE[3]}"/>` + labelText(112, 19, left, "start")
+    + `<rect x="176" y="10" width="10" height="10" rx="2" fill="${PALETTE[0]}"/>` + labelText(192, 19, right, "start");
   rows.forEach((row, i) => {
     const y = 34 + i * rh;
     body += labelText(88, y + rh / 2, row.label, "end");
-    body += `<rect x="96" y="${y.toFixed(1)}" width="${((Math.abs(row.left) / max) * 200).toFixed(1)}" height="${(rh / 2 - 3).toFixed(1)}" rx="3" fill="${PALETTE[3]}" opacity=".9"><title>${esc(v.left)}: ${row.left}</title></rect>`;
-    body += `<rect x="96" y="${(y + rh / 2).toFixed(1)}" width="${((Math.abs(row.right) / max) * 200).toFixed(1)}" height="${(rh / 2 - 3).toFixed(1)}" rx="3" fill="${PALETTE[0]}" opacity=".9"><title>${esc(v.right)}: ${row.right}</title></rect>`;
+    body += `<rect x="96" y="${y.toFixed(1)}" width="${((Math.abs(row.left) / max) * 200).toFixed(1)}" height="${(rh / 2 - 3).toFixed(1)}" rx="3" fill="${PALETTE[3]}" opacity=".9"><title>${esc(left)}: ${row.left}</title></rect>`;
+    body += `<rect x="96" y="${(y + rh / 2).toFixed(1)}" width="${((Math.abs(row.right) / max) * 200).toFixed(1)}" height="${(rh / 2 - 3).toFixed(1)}" rx="3" fill="${PALETTE[0]}" opacity=".9"><title>${esc(right)}: ${row.right}</title></rect>`;
   });
-  return svgWrap(`${v.title}: ${v.left} vs ${v.right}`, body);
+  return svgWrap(`${v.title}: ${left} vs ${right}`, body);
 }
 
 function playgroundSvg(v) {
@@ -478,11 +613,13 @@ export function dataSummary(id, v = {}) {
     case "chart": case "stats": return parsePairs(v.data).map((p) => `${p.label}: ${p.value}`).join(", ");
     case "graph": { const g = parseGraph(v.nodes, v.edges); return `Nodes ${g.names.join(", ")}; edges ${g.links.map((l) => `${l.a}${l.directed ? "->" : "-"}${l.b}`).join(", ")}`; }
     case "function-plot": return `f(x) = ${v.expr} from ${v.xmin} to ${v.xmax}`;
-    case "algorithm": return `${v.algorithm}: ${parseNumbers(v.values).join(", ")}`;
+    case "algorithm": return `${canonicalAlgorithm(v)}: ${parseNumbers(v.data ?? v.values).join(", ")}${String(v.target ?? "").trim() !== "" ? ` (target ${v.target})` : ""}`;
     case "playground": return `${v.lang || "js"} snippet, ${String(v.code ?? "").split("\n").length} lines`;
-    case "heatmap": return parseHeatmap(v.data).map((r) => `${r.label}: ${r.cells.join(", ")}`).join("; ");
-    case "tree": return String(v.data ?? "");
-    case "compare": return parseCompare(v.data).map((r) => `${r.label} ${v.left} ${r.left} vs ${v.right} ${r.right}`).join(", ");
+    case "heatmap": return parseHeatmap(v.data).map((r) => `${r.label}: ${r.cells.join(", ")}`).join("; ") + (v.unit ? ` ${v.unit}` : "");
+    case "tree": return String(v.children ?? (v.data ? treeToLines(v.data) : "")).replace(/\n/g, " · ");
+    case "compare": return v.before || v.after
+      ? `${v.beforeLabel ?? v.left ?? "Before"}: ${v.before ?? ""} vs ${v.afterLabel ?? v.right ?? "After"}: ${v.after ?? ""}`
+      : parseCompare(v.data).map((r) => `${r.label} ${v.beforeLabel ?? v.left} ${r.left} vs ${v.afterLabel ?? v.right} ${r.right}`).join(", ");
     default: return "";
   }
 }
