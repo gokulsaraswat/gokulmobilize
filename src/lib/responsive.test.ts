@@ -42,7 +42,7 @@ test('search clear button does not cover the voice button', () => {
 
 test('bottom nav reaches tablets; back-to-top sits low on laptop', () => {
   const base = read('../layouts/Base.astro');
-  assert.match(base, /@media \(max-width: 40rem\), \(max-width: 64rem\) and \(pointer: coarse\) \{\n    \.bottom-nav/);
+  assert.match(base, /@media \(max-width: 40rem\), \(max-width: 64rem\) and \(pointer: coarse\) and \(orientation: portrait\)[^\{]*\{\n    \.bottom-nav/);
   assert.match(base, /\.back-top \{[^}]*bottom: max\(1rem, env\(safe-area-inset-bottom\)\);/);
   assert.match(base, /body\.install-shown \.update-wrap \{ bottom: calc\(9\.25rem/); // update clears install
 });
@@ -171,4 +171,14 @@ test('pin/recents/storage re-filter; voice generation; saved new-tab live; share
   const base = read('../layouts/Base.astro');
   assert.match(base, /AbortError/);
   assert.match(base, /controllerchange/);
+});
+
+test('orientation: tablet portrait mobile-like, tablet landscape laptop-like', () => {
+  const base = read('../layouts/Base.astro');
+  assert.match(base, /pointer: coarse\) and \(orientation: portrait\)/); // bottom nav vertical only
+  assert.match(base, /max-height: 30rem\) and \(orientation: landscape\)/); // mobile landscape keeps icon dock
+  assert.match(base, /Vertical tablet = mobile-like bottom sheet/);
+  const grid = read('../components/TileGrid.astro');
+  assert.match(grid, /Short horizontal \(landscape phone\)/);
+  assert.match(grid, /min-height: 6\.5rem/);
 });
