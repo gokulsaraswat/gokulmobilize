@@ -1,0 +1,27 @@
+---
+import Base from '../layouts/Base.astro';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const native = import.meta.env.PUBLIC_HUB_NATIVE === 'true';
+const homeHref = native ? `${base}/index.html` : `${base}/`;
+---
+
+<Base title="Visualizers · Gokul’s apps" description="Chart, graph, function, algorithm, playground, heatmap, tree, stats and compare previews with copyable MDX, plus curated external visualizers like Desmos and GeoGebra.">
+  <article class="viz-page">
+    <h1>Visualizers</h1>
+    <p class="viz-lead">Live previews, copyable MDX, and curated external tools — embed here or open the website. Sample data is labelled SAMPLE and editable.</p>
+    <div id="viz-root"></div>
+    <p class="viz-back"><a href={homeHref}>← Back to Apps</a></p>
+  </article>
+</Base>
+
+<script>
+  import { mountVisualizers } from '../lib/visualizers-ui.js';
+  mountVisualizers(document.getElementById('viz-root'), { storageKey: 'hub-visualizers-v1' });
+</script>
+
+<style>
+  .viz-page { max-width: 64rem; margin: 0 auto; min-width: 0; }
+  .viz-page h1 { font-size: var(--text-2xl); margin: 0 0 0.375rem; }
+  .viz-lead { color: var(--muted-foreground); margin: 0 0 1rem; max-width: 42rem; }
+  .viz-back a { display: inline-flex; align-items: center; min-height: 2.75rem; color: inherit; font-weight: 600; text-underline-offset: 4px; }
+</style>

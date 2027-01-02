@@ -1,0 +1,56 @@
+---
+import { VISUALIZERS, renderSvg } from '../lib/visualizers.js';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const native = import.meta.env.PUBLIC_HUB_NATIVE === 'true';
+const href = native ? `${base}/visualizers.html` : `${base}/visualizers`;
+const chart = VISUALIZERS[0];
+const graph = VISUALIZERS[1];
+---
+
+{/* Visualizers entry: sits below the app tiles (GSpace stays first, tile
+    GIF party untouched). Settings can hide it or move it below Saved. */}
+<section class="viz-entry" id="visualizers-entry" aria-labelledby="visualizers-heading">
+  <div class="viz-entry-head">
+    <h2 id="visualizers-heading">Visualizers</h2>
+    <span class="viz-entry-sample">SAMPLE</span>
+    <a class="viz-entry-open" href={href}>Open gallery →</a>
+  </div>
+  <p>Chart, graph, function, algorithm, playground + Desmos, GeoGebra &amp; more — embed here or open the website, copy MDX.</p>
+  <div class="viz-entry-previews">
+    <a href={href} aria-label="Open visualizers gallery — chart preview"><Fragment set:html={renderSvg(chart.id, chart.sample)} /></a>
+    <a href={href} aria-label="Open visualizers gallery — graph preview"><Fragment set:html={renderSvg(graph.id, graph.sample)} /></a>
+  </div>
+</section>
+
+<script>
+  // Settings hide/order (hub-prefs): entry moves below Saved on request.
+  const applyVizEntry = () => {
+    const entry = document.getElementById('visualizers-entry');
+    if (!entry) return;
+    let prefs: Record<string, string> = {};
+    try { prefs = JSON.parse(localStorage.getItem('hub-prefs') || '{}'); } catch { prefs = {}; }
+    entry.hidden = prefs.hideVisualizers === 'true';
+    if (prefs.visualizersPos === 'saved') {
+      const saved = document.getElementById('saved-heading')?.closest('section') ?? document.querySelector('section.saved');
+      if (saved && saved.nextElementSibling !== entry) saved.after(entry);
+    }
+  };
+  applyVizEntry();
+  document.addEventListener('hub-prefs', applyVizEntry);
+  window.addEventListener('storage', (e) => { if (e.key === 'hub-prefs' || e.key === null) applyVizEntry(); });
+</script>
+
+<style>
+  .viz-entry { min-width: 0; margin-top: 1.5rem; }
+  .viz-entry[hidden] { display: none; }
+  html[data-hide-visualizers='true'] .viz-entry { display: none; }
+  .viz-entry-head { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+  .viz-entry-head h2 { margin: 0; font-size: var(--text-xl, 1.25rem); flex: 0 1 auto; min-width: 0; }
+  .viz-entry-sample { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.04em; border-radius: 999px; padding: 0.15rem 0.5rem; background: color-mix(in srgb, #22c55e 25%, transparent); }
+  .viz-entry-open { margin-left: auto; display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 0.5rem; color: inherit; font-weight: 650; text-underline-offset: 4px; white-space: nowrap; }
+  .viz-entry p { color: var(--muted-foreground); margin: 0.25rem 0 0.5rem; }
+  .viz-entry-previews { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; min-width: 0; }
+  .viz-entry-previews a { min-width: 0; color: inherit; border-radius: 1rem; }
+  .viz-entry-previews a:focus-visible, .viz-entry-open:focus-visible { outline: 2px solid var(--ring, #22c55e); outline-offset: 2px; }
+  @media (max-width: 420px) { .viz-entry-previews { grid-template-columns: 1fr; } }
+</style>

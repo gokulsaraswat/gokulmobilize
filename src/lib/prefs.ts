@@ -30,6 +30,8 @@ export interface HubPrefs {
   fontFamily: 'system' | 'rounded' | 'serif' | 'mono';
   transitionStyle: 'spring' | 'smooth' | 'fade' | 'none';
   errorStyle: 'crazy' | 'calm';
+  hideVisualizers: 'true' | 'false';
+  visualizersPos: 'apps' | 'saved';
 }
 
 export const PREFS_KEY = 'hub-prefs';
@@ -63,6 +65,8 @@ export const DEFAULT_PREFS: HubPrefs = {
   fontFamily: 'system',
   transitionStyle: 'spring',
   errorStyle: 'crazy',
+  hideVisualizers: 'false',
+  visualizersPos: 'apps',
 };
 
 const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
@@ -99,6 +103,8 @@ export function parsePrefs(raw: unknown): HubPrefs {
     fontFamily: pick(p.fontFamily, ['system', 'rounded', 'serif', 'mono'], DEFAULT_PREFS.fontFamily),
     transitionStyle: pick(p.transitionStyle, ['spring', 'smooth', 'fade', 'none'], DEFAULT_PREFS.transitionStyle),
     errorStyle: pick(p.errorStyle, ['crazy', 'calm'], DEFAULT_PREFS.errorStyle),
+    hideVisualizers: pick(p.hideVisualizers, ['true', 'false'], DEFAULT_PREFS.hideVisualizers),
+    visualizersPos: pick(p.visualizersPos, ['apps', 'saved'], DEFAULT_PREFS.visualizersPos),
   };
 }
 
